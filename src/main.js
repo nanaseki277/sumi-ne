@@ -1,0 +1,1533 @@
+import { SumiAudioEngine, SCALES, SCALE_LABELS } from './audio.js';
+import { PhysicsWorld, WORLD_WIDTH, WORLD_HEIGHT, TOOL_INK_COST } from './physics.js';
+import { LEVELS, SANDBOX_PRESETS } from './levels.js';
+import { SumiRenderer } from './renderer.js';
+
+const STORAGE_PROGRESS_KEY = 'sumi_ne_progress_v1';
+const STORAGE_THEME_KEY = 'sumi_ne_theme_v1';
+
+const TOOL_ORDER = ['bamboo', 'koto', 'wind', 'bell', 'erase'];
+const MIN_POINT_SPACING = 8;
+const MIN_PATH_LENGTH = 32;
+const MIN_KOTO_LENGTH = 36;
+const BELL_MIN_RADIUS = 24;
+const BELL_MAX_RADIUS = 56;
+const BELL_DEFAULT_RADIUS = 34;
+const ERASE_HIT_RADIUS = 26;
+
+function clamp(value, min, max) {
+  return value < min ? min : value > max ? max : value;
+}
+
+function computeArcLength(points) {
+  if (!points || points.length < 2) return 0;
+  let total = 0;
+  for (let i = 1; i < points.length; i++) {
+    const dx = points[i].x - points[i - 1].x;
+    const dy = points[i].y - points[i - 1].y;
+    total += Math.hypot(dx, dy);
+  }
+  return total;
+}
+
+function smoothPathPoints(rawPoints) {
+  if (!rawPoints || rawPoints.length <= 2) {
+    return rawPoints ? rawPoints.map((p) => ({ x: p.x, y: p.y })) : [];
+  }
+  const out = rawPoints.map((p) => ({ x: p.x, y: p.y }));
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 1; i < out.length - 1; i++) {
+      const prev = out[i - 1];
+      const curr = out[i];
+      const next = out[i + 1];
+      out[i] = {
+        x: prev.x * 0.22 + curr.x * 0.56 + next.x * 0.22,
+        y: prev.y * 0.22 + curr.y * 0.56 + next.y * 0.22,
+      };
+    }
+  }
+  return out;
+}
+
+function bellRadiusToPitchNorm(radius) {
+  const t = clamp((BELL_MAX_RADIUS - radius) / (BELL_MAX_RADIUS - BELL_MIN_RADIUS), 0, 1);
+  return 0.15 + t * (0.85 - 0.15);
+}
+
+function loadSavedProgress() {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_PROGRESS_KEY);
+    if (!raw) return { stars: {}, lastLevelIndex: 0 };
+    const parsed = JSON.parse(raw);
+    return {
+      stars: parsed && typeof parsed.stars === 'object' && parsed.stars !== null ? parsed.stars : {},
+      lastLevelIndex: Number.isInteger(parsed?.lastLevelIndex) ? parsed.lastLevelIndex : 0,
+    };
+  } catch (_) {
+    return { stars: {}, lastLevelIndex: 0 };
+  }
+}
+
+function saveProgress(progress) {
+  try {
+    window.localStorage.setItem(STORAGE_PROGRESS_KEY, JSON.stringify(progress));
+  } catch (_) {
+    // Ignore storage quota or private mode errors
+  }
+}
+
+function loadSavedTheme() {
+  try {
+    const saved = window.localStorage.getItem(STORAGE_THEME_KEY);
+    if (saved === 'washi' || saved === 'urushi') return saved;
+  } catch (_) {
+    // Ignore storage errors
+  }
+  const attr = document.documentElement.dataset.theme;
+  return attr === 'urushi' ? 'urushi' : 'washi';
+}
+
+function saveTheme(theme) {
+  try {
+    window.localStorage.setItem(STORAGE_THEME_KEY, theme);
+  } catch (_) {
+    // Ignore storage errors
+  }
+}
+
+function formatChapterHeading(level) {
+  if (!level) return '';
+  const ch = level.chapter || '';
+  const title = level.title || '';
+  if (!ch) return title;
+  if (title.startsWith(ch)) return title;
+  return `${ch} · ${title}`;
+}
+
+export function initSumiNeApp() {
+  const canvas = document.getElementById('game-canvas');
+  if (!canvas) return null;
+
+  const dom = {
+    stageContainer: document.getElementById('stage-container'),
+    canvas,
+    introOverlay: document.getElementById('intro-overlay'),
+    btnEnterJourney: document.getElementById('btn-enter-journey'),
+    btnEnterSandbox: document.getElementById('btn-enter-sandbox'),
+    topHud: document.getElementById('top-hud'),
+    btnHome: document.getElementById('btn-home'),
+    tabJourney: document.getElementById('tab-journey'),
+    tabSandbox: document.getElementById('tab-sandbox'),
+    btnChapters: document.getElementById('btn-chapters'),
+    currentChapterLabel: document.getElementById('current-chapter-label'),
+    inkMeterWrap: document.getElementById('ink-meter-wrap'),
+    inkBarFill: document.getElementById('ink-bar-fill'),
+    inkText: document.getElementById('ink-text'),
+    star1: document.getElementById('star-1'),
+    star2: document.getElementById('star-2'),
+    star3: document.getElementById('star-3'),
+    oscCanvas: document.getElementById('osc-canvas'),
+    btnAmbient: document.getElementById('btn-ambient'),
+    btnMute: document.getElementById('btn-mute'),
+    btnTheme: document.getElementById('btn-theme'),
+    btnHelp: document.getElementById('btn-help'),
+    levelBanner: document.getElementById('level-banner'),
+    bannerChapter: document.getElementById('banner-chapter'),
+    bannerTitle: document.getElementById('banner-title'),
+    bannerHint: document.getElementById('banner-hint'),
+    toolDock: document.getElementById('tool-dock'),
+    toolBamboo: document.getElementById('tool-bamboo'),
+    toolKoto: document.getElementById('tool-koto'),
+    toolWind: document.getElementById('tool-wind'),
+    toolBell: document.getElementById('tool-bell'),
+    toolErase: document.getElementById('tool-erase'),
+    btnEmit: document.getElementById('btn-emit'),
+    btnPause: document.getElementById('btn-pause'),
+    btnUndo: document.getElementById('btn-undo'),
+    btnClear: document.getElementById('btn-clear'),
+    btnDemoHint: document.getElementById('btn-demo-hint'),
+    sandboxPanel: document.getElementById('sandbox-panel'),
+    btnToggleSandboxPanel: document.getElementById('btn-toggle-sandbox-panel'),
+    selectScale: document.getElementById('select-scale'),
+    sliderBpm: document.getElementById('slider-bpm'),
+    valBpm: document.getElementById('val-bpm'),
+    sliderGravity: document.getElementById('slider-gravity'),
+    valGravity: document.getElementById('val-gravity'),
+    presetList: document.getElementById('preset-list'),
+    chapterDrawer: document.getElementById('chapter-drawer'),
+    btnCloseChapters: document.getElementById('btn-close-chapters'),
+    chapterList: document.getElementById('chapter-list'),
+    victoryModal: document.getElementById('victory-modal'),
+    victoryTitle: document.getElementById('victory-title'),
+    victoryInkStat: document.getElementById('victory-ink-stat'),
+    victoryStars: document.getElementById('victory-stars'),
+    btnReplayLevel: document.getElementById('btn-replay-level'),
+    btnNextLevel: document.getElementById('btn-next-level'),
+    btnVictorySandbox: document.getElementById('btn-victory-sandbox'),
+    helpModal: document.getElementById('help-modal'),
+    btnCloseHelp: document.getElementById('btn-close-help'),
+  };
+
+  const toolButtons = Array.from(document.querySelectorAll('.tool-btn'));
+
+  const audio = new SumiAudioEngine();
+  const world = new PhysicsWorld();
+  const renderer = new SumiRenderer(canvas);
+
+  const progress = loadSavedProgress();
+  let currentTheme = loadSavedTheme();
+  let currentMode = 'journey';
+  let currentLevelIndex = clamp(progress.lastLevelIndex || 0, 0, Math.max(0, LEVELS.length - 1));
+  let currentPresetIndex = 0;
+
+  let activeTool = 'bamboo';
+  let isPaused = false;
+  let isMuted = false;
+  let ambientActive = dom.btnAmbient ? dom.btnAmbient.classList.contains('is-active') || true : true;
+  let audioUnlocked = false;
+
+  // Pointer & drawing interaction state
+  let activePointerId = null;
+  let pointerMode = null; // 'draw_path' | 'draw_koto' | 'draw_bell' | 'erase'
+  let rawPathPoints = [];
+  let startPt = null;
+  let currentPt = null;
+  let lastErasePt = null;
+  let bellRadius = BELL_DEFAULT_RADIUS;
+  let bellDragged = false;
+  let draftStroke = null;
+  let hoverWorld = null;
+  let lastPointerMoveAt = 0;
+  let lastEraseSoundAt = 0;
+  let lastHoverSoundAt = 0;
+
+  // Victory & demo solution playback state
+  let victoryScheduled = false;
+  let victoryTimeoutId = null;
+  let demoStepTimers = [];
+  let demoDrawing = false;
+
+  const waveBuf = new Uint8Array(256);
+
+  function isOverlayOpen(el) {
+    return Boolean(el && !el.classList.contains('is-hidden'));
+  }
+
+  function isIntroOpen() {
+    return isOverlayOpen(dom.introOverlay);
+  }
+
+  function setHidden(el, hidden) {
+    if (!el) return;
+    el.classList.toggle('is-hidden', Boolean(hidden));
+  }
+
+  function applyTheme(theme) {
+    currentTheme = theme === 'urushi' ? 'urushi' : 'washi';
+    document.documentElement.dataset.theme = currentTheme;
+    renderer.setTheme(currentTheme);
+    if (dom.btnTheme) {
+      dom.btnTheme.classList.toggle('is-urushi', currentTheme === 'urushi');
+      dom.btnTheme.setAttribute(
+        'aria-label',
+        currentTheme === 'washi' ? 'Switch to Urushi Night theme' : 'Switch to Dawn Washi theme'
+      );
+    }
+    saveTheme(currentTheme);
+  }
+
+  async function unlockAudio(chimeKind = null) {
+    try {
+      await audio.init();
+      await audio.resume();
+      if (!audioUnlocked) {
+        audioUnlocked = true;
+        audio.setMuted(isMuted);
+        audio.setAmbient(ambientActive);
+      }
+      if (chimeKind && !isMuted) {
+        audio.playUiClick(chimeKind);
+      }
+    } catch (_) {
+      // Browser may block until direct user gesture
+    }
+  }
+
+  function syncAmbientButton() {
+    if (!dom.btnAmbient) return;
+    dom.btnAmbient.classList.toggle('is-active', ambientActive);
+    dom.btnAmbient.setAttribute('aria-pressed', String(ambientActive));
+  }
+
+  function syncMuteButton() {
+    if (!dom.btnMute) return;
+    dom.btnMute.classList.toggle('is-muted', isMuted);
+    dom.btnMute.setAttribute('aria-pressed', String(isMuted));
+  }
+
+  function syncPauseButton() {
+    if (!dom.btnPause) return;
+    dom.btnPause.classList.toggle('is-paused', isPaused);
+    dom.btnPause.classList.toggle('is-active', isPaused);
+    dom.btnPause.setAttribute('aria-pressed', String(isPaused));
+  }
+
+  function isToolAllowed(tool) {
+    if (tool === 'erase') return true;
+    if (currentMode === 'sandbox') return true;
+    const level = LEVELS[currentLevelIndex];
+    if (!level || !Array.isArray(level.allowedTools)) return true;
+    return level.allowedTools.includes(tool);
+  }
+
+  function selectTool(tool, playSound = false) {
+    if (!TOOL_ORDER.includes(tool)) return;
+    if (!isToolAllowed(tool)) {
+      if (playSound && audioUnlocked && !isMuted) {
+        audio.playUiClick('tap');
+      }
+      return;
+    }
+    activeTool = tool;
+    for (const btn of toolButtons) {
+      const btnTool = btn.dataset.tool;
+      const isSelected = btnTool === activeTool;
+      btn.classList.toggle('is-active', isSelected);
+      btn.setAttribute('aria-pressed', String(isSelected));
+    }
+    if (playSound && audioUnlocked && !isMuted) {
+      audio.playUiClick('tap');
+    }
+  }
+
+  function syncToolLocksForLevel(level) {
+    const allowed = currentMode === 'sandbox' ? null : level?.allowedTools;
+    for (const btn of toolButtons) {
+      const btnTool = btn.dataset.tool;
+      const unlocked =
+        btnTool === 'erase' || !Array.isArray(allowed) || allowed.includes(btnTool);
+      btn.classList.toggle('is-locked', !unlocked);
+      btn.disabled = !unlocked;
+      btn.setAttribute('aria-disabled', String(!unlocked));
+    }
+    if (!isToolAllowed(activeTool)) {
+      const firstAllowed = Array.isArray(allowed) && allowed.length > 0 ? allowed[0] : 'bamboo';
+      selectTool(firstAllowed, false);
+    } else {
+      selectTool(activeTool, false);
+    }
+  }
+
+  function estimateStrokeCost(type, points, radius = BELL_DEFAULT_RADIUS) {
+    if (type !== 'bell' && (!points || points.length < 2)) return 0;
+    if (typeof world.computeStrokeCost === 'function') {
+      const computed = world.computeStrokeCost(type, points, radius);
+      if (Number.isFinite(computed)) return computed;
+    }
+    if (type === 'bell') {
+      return Math.round((TOOL_INK_COST?.bell ?? 90) * (radius / 36));
+    }
+    return Math.round(computeArcLength(points) * (TOOL_INK_COST?.[type] ?? 1));
+  }
+
+  function canAffordCost(cost) {
+    if (currentMode === 'sandbox') return true;
+    const budget = world.getInkBudget();
+    if (!Number.isFinite(budget)) return true;
+    return world.getInkUsed() + cost <= budget;
+  }
+
+  function updateInkHud() {
+    if (currentMode === 'sandbox') return;
+    const used = Math.round(world.getInkUsed());
+    const budget = world.getInkBudget();
+    if (!Number.isFinite(budget) || budget <= 0) return;
+
+    const remaining = Math.max(0, budget - used);
+    const remainingPct = clamp((remaining / budget) * 100, 0, 100);
+
+    if (dom.inkBarFill) {
+      dom.inkBarFill.style.width = `${remainingPct.toFixed(1)}%`;
+    }
+    if (dom.inkText) {
+      dom.inkText.textContent = `${remaining} / ${budget} 墨`;
+    }
+
+    const stars = used > budget ? 0 : world.getStarCount();
+    if (dom.star1) dom.star1.classList.toggle('is-active', stars >= 1);
+    if (dom.star2) dom.star2.classList.toggle('is-active', stars >= 2);
+    if (dom.star3) dom.star3.classList.toggle('is-active', stars >= 3);
+  }
+
+  function cancelVictoryTimer() {
+    victoryScheduled = false;
+    if (victoryTimeoutId !== null) {
+      clearTimeout(victoryTimeoutId);
+      victoryTimeoutId = null;
+    }
+  }
+
+  function cancelDemoHint() {
+    if (demoStepTimers.length > 0) {
+      for (const timer of demoStepTimers) {
+        clearTimeout(timer);
+      }
+      demoStepTimers = [];
+    }
+    demoDrawing = false;
+  }
+
+  function cancelActiveDraft() {
+    if (activePointerId !== null) {
+      try {
+        canvas.releasePointerCapture(activePointerId);
+      } catch (_) {
+        // Ignore if pointer already released
+      }
+    }
+    if (pointerMode && pointerMode !== 'erase') {
+      audio.endBrush();
+    }
+    activePointerId = null;
+    pointerMode = null;
+    rawPathPoints = [];
+    startPt = null;
+    currentPt = null;
+    lastErasePt = null;
+    draftStroke = null;
+  }
+
+  function renderChapterList() {
+    if (!dom.chapterList) return;
+    dom.chapterList.textContent = '';
+
+    LEVELS.forEach((level, index) => {
+      const earnedStars = Number(progress.stars[level.id] || 0);
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'chapter-card';
+      if (currentMode === 'journey' && index === currentLevelIndex) {
+        card.classList.add('is-current');
+      }
+      if (earnedStars > 0) {
+        card.classList.add('is-completed');
+      }
+
+      const numEl = document.createElement('span');
+      numEl.className = 'chapter-numeral';
+      numEl.textContent = level.chapter || String(level.id);
+
+      const infoEl = document.createElement('div');
+      infoEl.className = 'chapter-info';
+
+      const titleEl = document.createElement('div');
+      titleEl.className = 'chapter-title';
+      titleEl.textContent = level.title || `Chapter ${level.id}`;
+      infoEl.appendChild(titleEl);
+
+      if (level.subtitle) {
+        const subEl = document.createElement('div');
+        subEl.className = 'chapter-subtitle';
+        subEl.textContent = level.subtitle;
+        infoEl.appendChild(subEl);
+      }
+
+      const starsWrap = document.createElement('div');
+      starsWrap.className = 'chapter-stars';
+      starsWrap.setAttribute('aria-label', `${earnedStars} of 3 seals earned`);
+      for (let s = 1; s <= 3; s++) {
+        const starSpan = document.createElement('span');
+        starSpan.className = 'chapter-star';
+        if (s <= earnedStars) {
+          starSpan.classList.add('is-earned', 'is-active');
+        }
+        starSpan.textContent = s <= earnedStars ? '印' : '·';
+        starsWrap.appendChild(starSpan);
+      }
+
+      card.appendChild(numEl);
+      card.appendChild(infoEl);
+      card.appendChild(starsWrap);
+
+      card.addEventListener('click', () => {
+        unlockAudio('mode');
+        setHidden(dom.chapterDrawer, true);
+        setHidden(dom.introOverlay, true);
+        loadJourneyLevel(index);
+      });
+
+      dom.chapterList.appendChild(card);
+    });
+  }
+
+  function populateSandboxControls() {
+    if (dom.selectScale) {
+      dom.selectScale.textContent = '';
+      for (const scaleId of SCALES) {
+        const opt = document.createElement('option');
+        opt.value = scaleId;
+        opt.textContent = SCALE_LABELS[scaleId] || scaleId;
+        dom.selectScale.appendChild(opt);
+      }
+    }
+
+    if (dom.presetList) {
+      dom.presetList.textContent = '';
+      SANDBOX_PRESETS.forEach((preset, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'preset-btn';
+        btn.dataset.presetIndex = String(idx);
+        if (idx === currentPresetIndex) {
+          btn.classList.add('is-active');
+        }
+
+        const titleSpan = document.createElement('span');
+        titleSpan.className = 'preset-title';
+        titleSpan.textContent = preset.name || `Kinetic Sculpture ${idx + 1}`;
+        btn.appendChild(titleSpan);
+
+        if (preset.subtitle) {
+          const subSpan = document.createElement('span');
+          subSpan.className = 'preset-subtitle';
+          subSpan.textContent = preset.subtitle;
+          btn.appendChild(subSpan);
+        }
+
+        btn.addEventListener('click', () => {
+          unlockAudio('mode');
+          enterSandboxMode(idx);
+        });
+
+        dom.presetList.appendChild(btn);
+      });
+    }
+  }
+
+  function syncActivePresetButtons() {
+    if (!dom.presetList) return;
+    const buttons = dom.presetList.querySelectorAll('.preset-btn');
+    buttons.forEach((btn, idx) => {
+      const active = idx === currentPresetIndex;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+  }
+
+  function loadJourneyLevel(index) {
+    cancelVictoryTimer();
+    cancelDemoHint();
+    cancelActiveDraft();
+
+    currentMode = 'journey';
+    currentLevelIndex = clamp(index, 0, Math.max(0, LEVELS.length - 1));
+    progress.lastLevelIndex = currentLevelIndex;
+    saveProgress(progress);
+
+    const level = LEVELS[currentLevelIndex];
+    if (!level) return;
+
+    isPaused = false;
+    syncPauseButton();
+
+    setHidden(dom.victoryModal, true);
+    setHidden(dom.chapterDrawer, true);
+    setHidden(dom.sandboxPanel, true);
+    setHidden(dom.inkMeterWrap, false);
+    setHidden(dom.levelBanner, false);
+    setHidden(dom.btnDemoHint, false);
+
+    if (dom.tabJourney) dom.tabJourney.classList.add('is-active');
+    if (dom.tabSandbox) dom.tabSandbox.classList.remove('is-active');
+
+    world.loadLevel(level);
+    audio.setScale(level.scale || 'yo');
+
+    const heading = formatChapterHeading(level);
+    if (dom.currentChapterLabel) {
+      dom.currentChapterLabel.textContent = heading;
+    }
+    if (dom.bannerChapter) {
+      dom.bannerChapter.textContent = `Chapter ${level.id} · ${level.chapter}`;
+    }
+    if (dom.bannerTitle) {
+      dom.bannerTitle.textContent = heading;
+    }
+    if (dom.bannerHint) {
+      dom.bannerHint.textContent = level.hint || '';
+    }
+
+    if (Array.isArray(level.allowedTools) && level.allowedTools.length > 0) {
+      activeTool = level.allowedTools[0];
+    }
+    syncToolLocksForLevel(level);
+    updateInkHud();
+    renderChapterList();
+  }
+
+  function enterSandboxMode(presetIndex = currentPresetIndex) {
+    cancelVictoryTimer();
+    cancelDemoHint();
+    cancelActiveDraft();
+
+    currentMode = 'sandbox';
+    currentPresetIndex = clamp(presetIndex, 0, Math.max(0, SANDBOX_PRESETS.length - 1));
+    const preset = SANDBOX_PRESETS[currentPresetIndex] || SANDBOX_PRESETS[0];
+
+    isPaused = false;
+    syncPauseButton();
+
+    setHidden(dom.victoryModal, true);
+    setHidden(dom.chapterDrawer, true);
+    setHidden(dom.inkMeterWrap, true);
+    setHidden(dom.btnDemoHint, true);
+    setHidden(dom.sandboxPanel, false);
+    setHidden(dom.levelBanner, false);
+
+    if (dom.tabJourney) dom.tabJourney.classList.remove('is-active');
+    if (dom.tabSandbox) dom.tabSandbox.classList.add('is-active');
+
+    if (preset) {
+      world.loadSandboxPreset(preset);
+      const scale = preset.scale || 'yo';
+      audio.setScale(scale);
+      if (dom.selectScale) {
+        dom.selectScale.value = scale;
+      }
+
+      const bpm = Number(preset.bpm) || 72;
+      const gravityScale = Number.isFinite(preset.gravityScale) ? preset.gravityScale : 1.0;
+      const gravityPct = Math.round(gravityScale * 100);
+
+      if (dom.sliderBpm) dom.sliderBpm.value = String(bpm);
+      if (dom.valBpm) dom.valBpm.textContent = `${bpm}`;
+      if (dom.sliderGravity) dom.sliderGravity.value = String(gravityPct);
+      if (dom.valGravity) dom.valGravity.textContent = `${gravityPct}%`;
+
+      world.setSandboxParams({ bpm, gravityScale });
+
+      if (dom.currentChapterLabel) {
+        dom.currentChapterLabel.textContent = `自在 · ${preset.name || 'Sound Garden'}`;
+      }
+      if (dom.bannerChapter) {
+        dom.bannerChapter.textContent = '自在 · Zen Sound Garden';
+      }
+      if (dom.bannerTitle) {
+        dom.bannerTitle.textContent = preset.name || 'Kinetic Sound Garden';
+      }
+      if (dom.bannerHint) {
+        dom.bannerHint.textContent =
+          preset.subtitle || 'Unlimited sumi ink & 24k gold — sculpt your own eternal resonance.';
+      }
+    }
+
+    syncToolLocksForLevel(null);
+    syncActivePresetButtons();
+    renderChapterList();
+  }
+
+  function playGentlePlacementCue(stroke) {
+    if (!stroke || !audioUnlocked || isMuted) return;
+    const pts = stroke.points || [];
+    const midX =
+      pts.length > 0
+        ? pts.reduce((acc, p) => acc + p.x, 0) / pts.length
+        : WORLD_WIDTH * 0.5;
+    const pan = clamp((midX / WORLD_WIDTH) * 2 - 1, -0.85, 0.85);
+    const pitchNorm = Number.isFinite(stroke.pitchNorm) ? stroke.pitchNorm : 0.5;
+
+    if (stroke.type === 'bamboo') {
+      audio.playBamboo(pitchNorm, 0.24, pan);
+    } else if (stroke.type === 'koto') {
+      audio.playKoto(pitchNorm, 0.28, pan);
+    } else if (stroke.type === 'wind') {
+      audio.playWindSwell(pitchNorm, 0.22, pan);
+    } else if (stroke.type === 'bell') {
+      audio.playBell(pitchNorm, 0.28, pan);
+    }
+  }
+
+  function playDemoHintSolution() {
+    if (currentMode !== 'journey') return;
+    const level = LEVELS[currentLevelIndex];
+    if (!level || !Array.isArray(level.demoSolution) || level.demoSolution.length === 0) return;
+
+    unlockAudio('tap');
+    cancelVictoryTimer();
+    cancelDemoHint();
+    cancelActiveDraft();
+    setHidden(dom.victoryModal, true);
+
+    isPaused = false;
+    syncPauseButton();
+
+    // Reset level to exact t=0 initial state and pause world stepping briefly
+    // while each calligraphic solution stroke is brushed onto the parchment one by one.
+    world.loadLevel(level);
+    updateInkHud();
+    demoDrawing = true;
+
+    const solutionStrokes = level.demoSolution;
+    const stepDelayMs = 110;
+
+    solutionStrokes.forEach((strokeDef, idx) => {
+      const timerId = setTimeout(() => {
+        const clonedStroke = {
+          type: strokeDef.type,
+          points: Array.isArray(strokeDef.points)
+            ? strokeDef.points.map((p) => ({ x: p.x, y: p.y }))
+            : [],
+          radius: strokeDef.radius,
+        };
+        const created = world.addStroke(clonedStroke);
+        if (created) {
+          playGentlePlacementCue(created);
+        }
+        updateInkHud();
+
+        if (idx === solutionStrokes.length - 1) {
+          demoStepTimers = [];
+          demoDrawing = false;
+        }
+      }, idx * stepDelayMs);
+
+      demoStepTimers.push(timerId);
+    });
+  }
+
+  function populateVictoryStars(earnedStars) {
+    if (!dom.victoryStars) return;
+    const existingChildren = Array.from(dom.victoryStars.children);
+    if (existingChildren.length >= 3) {
+      existingChildren.forEach((child, idx) => {
+        const earned = idx < earnedStars;
+        child.classList.toggle('is-earned', earned);
+        child.classList.toggle('is-active', earned);
+      });
+    } else {
+      dom.victoryStars.textContent = '';
+      for (let i = 0; i < 3; i++) {
+        const seal = document.createElement('span');
+        seal.className = 'victory-star';
+        if (i < earnedStars) {
+          seal.classList.add('is-earned', 'is-active');
+        }
+        seal.textContent = '印';
+        dom.victoryStars.appendChild(seal);
+      }
+    }
+  }
+
+  function handleLevelVictory() {
+    if (victoryScheduled || currentMode !== 'journey') return;
+    victoryScheduled = true;
+
+    const level = LEVELS[currentLevelIndex];
+    const earnedStars = clamp(world.getStarCount(), 1, 3);
+    const usedInk = Math.round(world.getInkUsed());
+    const budgetInk = world.getInkBudget();
+
+    if (level) {
+      const prevStars = Number(progress.stars[level.id] || 0);
+      if (earnedStars > prevStars) {
+        progress.stars[level.id] = earnedStars;
+      }
+      saveProgress(progress);
+    }
+
+    updateInkHud();
+    renderChapterList();
+
+    victoryTimeoutId = setTimeout(() => {
+      victoryTimeoutId = null;
+      if (currentMode !== 'journey') return;
+
+      if (dom.victoryTitle && level) {
+        dom.victoryTitle.textContent = formatChapterHeading(level);
+      }
+      if (dom.victoryInkStat) {
+        dom.victoryInkStat.textContent = `Ink Spent: ${usedInk} / ${budgetInk} 墨`;
+      }
+      populateVictoryStars(earnedStars);
+
+      if (dom.btnNextLevel) {
+        const hasNext = currentLevelIndex < LEVELS.length - 1;
+        dom.btnNextLevel.dataset.isFinal = String(!hasNext);
+        dom.btnNextLevel.textContent = hasNext ? '次章 · Next Chapter' : '初章 · First Chapter';
+      }
+
+      setHidden(dom.victoryModal, false);
+      if (audioUnlocked && !isMuted) {
+        audio.playUiClick('seal');
+      }
+    }, 1100);
+  }
+
+  function eraseAlongSegment(fromPt, toPt) {
+    const dx = toPt.x - fromPt.x;
+    const dy = toPt.y - fromPt.y;
+    const dist = Math.hypot(dx, dy);
+    const steps = Math.max(1, Math.ceil(dist / 10));
+    let erasedAny = false;
+
+    for (let i = 0; i <= steps; i++) {
+      const t = steps === 0 ? 1 : i / steps;
+      const sx = fromPt.x + dx * t;
+      const sy = fromPt.y + dy * t;
+      if (world.removeStrokeAt(sx, sy, ERASE_HIT_RADIUS)) {
+        erasedAny = true;
+      }
+    }
+
+    if (erasedAny) {
+      updateInkHud();
+      const now = performance.now();
+      if (audioUnlocked && !isMuted && now - lastEraseSoundAt > 45) {
+        lastEraseSoundAt = now;
+        audio.playUiClick('erase');
+      }
+    }
+  }
+
+  function updatePathDraft(cursorX, cursorY) {
+    const previewRaw = [...rawPathPoints];
+    const last = previewRaw[previewRaw.length - 1];
+    if (last && Math.hypot(cursorX - last.x, cursorY - last.y) >= 2) {
+      previewRaw.push({ x: cursorX, y: cursorY });
+    }
+    const smoothed = smoothPathPoints(previewRaw);
+    const arcLen = computeArcLength(smoothed);
+    const cost = estimateStrokeCost(activeTool, smoothed);
+    const valid = arcLen >= MIN_PATH_LENGTH && canAffordCost(cost);
+    const pitchNorm = audio.lengthToPitchNorm(Math.max(arcLen, MIN_PATH_LENGTH));
+    const pitchInfo = audio.getPitchGlyph(pitchNorm);
+
+    draftStroke = {
+      type: activeTool,
+      points: smoothed,
+      valid,
+      cost,
+      pitchGlyph: pitchInfo.glyph,
+      pitchNote: pitchInfo.noteName,
+    };
+    return { pitchNorm, arcLen };
+  }
+
+  function updateKotoDraft(endX, endY) {
+    const pts = [startPt, { x: endX, y: endY }];
+    const spanLen = Math.hypot(endX - startPt.x, endY - startPt.y);
+    const cost = estimateStrokeCost('koto', pts);
+    const valid = spanLen >= MIN_KOTO_LENGTH && canAffordCost(cost);
+    const pitchNorm = audio.lengthToPitchNorm(Math.max(spanLen, MIN_KOTO_LENGTH));
+    const pitchInfo = audio.getPitchGlyph(pitchNorm);
+
+    draftStroke = {
+      type: 'koto',
+      points: pts,
+      valid,
+      cost,
+      pitchGlyph: pitchInfo.glyph,
+      pitchNote: pitchInfo.noteName,
+    };
+    return { pitchNorm, spanLen };
+  }
+
+  function updateBellDraft(radius) {
+    const pts = [startPt];
+    const cost = estimateStrokeCost('bell', pts, radius);
+    const valid = canAffordCost(cost);
+    const pitchNorm = bellRadiusToPitchNorm(radius);
+    const pitchInfo = audio.getPitchGlyph(pitchNorm);
+
+    draftStroke = {
+      type: 'bell',
+      points: pts,
+      radius,
+      valid,
+      cost,
+      pitchGlyph: pitchInfo.glyph,
+      pitchNote: pitchInfo.noteName,
+    };
+    return { pitchNorm };
+  }
+
+  // Unified Pointer Drawing & Erasing on #game-canvas
+  canvas.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+  });
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (
+      isIntroOpen() ||
+      isOverlayOpen(dom.victoryModal) ||
+      isOverlayOpen(dom.chapterDrawer) ||
+      isOverlayOpen(dom.helpModal)
+    ) {
+      return;
+    }
+
+    if (activePointerId !== null) return;
+
+    const isRightClick = e.button === 2 || e.buttons === 2;
+    if (!isRightClick && e.button !== 0 && e.button !== undefined) return;
+
+    unlockAudio(null);
+
+    if (demoDrawing) {
+      cancelDemoHint();
+    }
+
+    const worldPt = renderer.screenToWorld(e.clientX, e.clientY);
+    hoverWorld = worldPt;
+    const wx = clamp(worldPt.x, 10, WORLD_WIDTH - 10);
+    const wy = clamp(worldPt.y, 10, WORLD_HEIGHT - 10);
+
+    const shouldErase = isRightClick || activeTool === 'erase';
+
+    if (!shouldErase && !isToolAllowed(activeTool)) {
+      if (audioUnlocked && !isMuted) audio.playUiClick('tap');
+      return;
+    }
+
+    activePointerId = e.pointerId;
+    lastPointerMoveAt = performance.now();
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch (_) {
+      // Ignore synthetic pointer capture failures
+    }
+
+    if (shouldErase) {
+      pointerMode = 'erase';
+      lastErasePt = { x: wx, y: wy };
+      eraseAlongSegment(lastErasePt, lastErasePt);
+      return;
+    }
+
+    if (activeTool === 'bamboo' || activeTool === 'wind') {
+      pointerMode = 'draw_path';
+      rawPathPoints = [{ x: wx, y: wy }];
+      audio.startBrush(activeTool);
+      updatePathDraft(wx, wy);
+    } else if (activeTool === 'koto') {
+      pointerMode = 'draw_koto';
+      startPt = { x: wx, y: wy };
+      currentPt = { x: wx, y: wy };
+      audio.startBrush('koto');
+      updateKotoDraft(wx, wy);
+    } else if (activeTool === 'bell') {
+      pointerMode = 'draw_bell';
+      startPt = { x: wx, y: wy };
+      bellRadius = BELL_DEFAULT_RADIUS;
+      bellDragged = false;
+      audio.startBrush('bell');
+      const { pitchNorm } = updateBellDraft(bellRadius);
+      audio.updateBrush(0.25, clamp(wx / WORLD_WIDTH, 0, 1), pitchNorm);
+    }
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    const worldPt = renderer.screenToWorld(e.clientX, e.clientY);
+    hoverWorld = worldPt;
+
+    if (e.pointerId !== activePointerId || !pointerMode) return;
+
+    const wx = clamp(worldPt.x, 8, WORLD_WIDTH - 8);
+    const wy = clamp(worldPt.y, 8, WORLD_HEIGHT - 8);
+    const now = performance.now();
+    const dtMs = Math.max(4, now - lastPointerMoveAt);
+
+    if (pointerMode === 'erase') {
+      const nextPt = { x: wx, y: wy };
+      eraseAlongSegment(lastErasePt || nextPt, nextPt);
+      lastErasePt = nextPt;
+      lastPointerMoveAt = now;
+      return;
+    }
+
+    if (pointerMode === 'draw_path') {
+      const last = rawPathPoints[rawPathPoints.length - 1];
+      const dist = Math.hypot(wx - last.x, wy - last.y);
+      if (dist >= MIN_POINT_SPACING && rawPathPoints.length < 180) {
+        rawPathPoints.push({ x: wx, y: wy });
+      }
+      const { pitchNorm } = updatePathDraft(wx, wy);
+      const speedNorm = clamp(((dist / dtMs) * 1000) / 950, 0, 1);
+      const xNorm = clamp(wx / WORLD_WIDTH, 0, 1);
+      audio.updateBrush(speedNorm, xNorm, pitchNorm);
+      lastPointerMoveAt = now;
+    } else if (pointerMode === 'draw_koto') {
+      const prev = currentPt || startPt;
+      const moveDist = Math.hypot(wx - prev.x, wy - prev.y);
+      currentPt = { x: wx, y: wy };
+      const { pitchNorm } = updateKotoDraft(wx, wy);
+      const speedNorm = clamp(((moveDist / dtMs) * 1000) / 800, 0, 1);
+      const xNorm = clamp(wx / WORLD_WIDTH, 0, 1);
+      audio.updateBrush(speedNorm, xNorm, pitchNorm);
+      lastPointerMoveAt = now;
+    } else if (pointerMode === 'draw_bell') {
+      const dragDist = Math.hypot(wx - startPt.x, wy - startPt.y);
+      if (dragDist > 8) {
+        bellDragged = true;
+        bellRadius = Math.round(clamp(dragDist, BELL_MIN_RADIUS, BELL_MAX_RADIUS));
+      } else if (!bellDragged) {
+        bellRadius = BELL_DEFAULT_RADIUS;
+      }
+      const { pitchNorm } = updateBellDraft(bellRadius);
+      const speedNorm = clamp(dragDist / 120, 0.12, 0.75);
+      const xNorm = clamp(startPt.x / WORLD_WIDTH, 0, 1);
+      audio.updateBrush(speedNorm, xNorm, pitchNorm);
+      lastPointerMoveAt = now;
+    }
+  });
+
+  function finishPointerInteraction(e, commit) {
+    if (e.pointerId !== activePointerId) return;
+
+    try {
+      canvas.releasePointerCapture(e.pointerId);
+    } catch (_) {
+      // Ignore release errors
+    }
+
+    const mode = pointerMode;
+    if (mode && mode !== 'erase') {
+      audio.endBrush();
+    }
+
+    if (commit && mode && mode !== 'erase') {
+      const worldPt = renderer.screenToWorld(e.clientX, e.clientY);
+      const wx = clamp(worldPt.x, 8, WORLD_WIDTH - 8);
+      const wy = clamp(worldPt.y, 8, WORLD_HEIGHT - 8);
+
+      if (mode === 'draw_path') {
+        const last = rawPathPoints[rawPathPoints.length - 1];
+        if (last && Math.hypot(wx - last.x, wy - last.y) >= 3) {
+          rawPathPoints.push({ x: wx, y: wy });
+        }
+        const finalPoints = smoothPathPoints(rawPathPoints);
+        const arcLen = computeArcLength(finalPoints);
+        if (arcLen >= MIN_PATH_LENGTH) {
+          const created = world.addStroke({ type: activeTool, points: finalPoints });
+          if (created) {
+            updateInkHud();
+            playGentlePlacementCue(created);
+          } else if (audioUnlocked && !isMuted) {
+            audio.playUiClick('tap');
+          }
+        }
+      } else if (mode === 'draw_koto') {
+        const endPt = { x: wx, y: wy };
+        const spanLen = Math.hypot(endPt.x - startPt.x, endPt.y - startPt.y);
+        if (spanLen >= MIN_KOTO_LENGTH) {
+          const created = world.addStroke({ type: 'koto', points: [startPt, endPt] });
+          if (created) {
+            updateInkHud();
+            playGentlePlacementCue(created);
+          } else if (audioUnlocked && !isMuted) {
+            audio.playUiClick('tap');
+          }
+        }
+      } else if (mode === 'draw_bell') {
+        const radius = bellDragged ? bellRadius : BELL_DEFAULT_RADIUS;
+        const created = world.addStroke({ type: 'bell', points: [startPt], radius });
+        if (created) {
+          updateInkHud();
+          playGentlePlacementCue(created);
+        } else if (audioUnlocked && !isMuted) {
+          audio.playUiClick('tap');
+        }
+      }
+    }
+
+    activePointerId = null;
+    pointerMode = null;
+    rawPathPoints = [];
+    startPt = null;
+    currentPt = null;
+    lastErasePt = null;
+    draftStroke = null;
+  }
+
+  canvas.addEventListener('pointerup', (e) => finishPointerInteraction(e, true));
+  canvas.addEventListener('pointercancel', (e) => finishPointerInteraction(e, false));
+  canvas.addEventListener('pointerleave', () => {
+    if (activePointerId === null) {
+      hoverWorld = null;
+    }
+  });
+
+  // Wire Intro Overlay & Navigation Buttons
+  if (dom.btnEnterJourney) {
+    dom.btnEnterJourney.addEventListener('click', () => {
+      unlockAudio('seal');
+      setHidden(dom.introOverlay, true);
+      loadJourneyLevel(currentLevelIndex);
+    });
+  }
+
+  if (dom.btnEnterSandbox) {
+    dom.btnEnterSandbox.addEventListener('click', () => {
+      unlockAudio('seal');
+      setHidden(dom.introOverlay, true);
+      enterSandboxMode(0);
+    });
+  }
+
+  if (dom.btnHome) {
+    dom.btnHome.addEventListener('click', () => {
+      unlockAudio('tap');
+      cancelVictoryTimer();
+      cancelDemoHint();
+      cancelActiveDraft();
+      setHidden(dom.chapterDrawer, true);
+      setHidden(dom.victoryModal, true);
+      setHidden(dom.helpModal, true);
+      setHidden(dom.introOverlay, false);
+    });
+  }
+
+  if (dom.tabJourney) {
+    dom.tabJourney.addEventListener('click', () => {
+      unlockAudio('mode');
+      setHidden(dom.introOverlay, true);
+      loadJourneyLevel(currentLevelIndex);
+    });
+  }
+
+  if (dom.tabSandbox) {
+    dom.tabSandbox.addEventListener('click', () => {
+      unlockAudio('mode');
+      setHidden(dom.introOverlay, true);
+      enterSandboxMode(currentPresetIndex);
+    });
+  }
+
+  // Wire Chapter Drawer
+  if (dom.btnChapters) {
+    dom.btnChapters.addEventListener('click', () => {
+      unlockAudio('tap');
+      const willOpen = dom.chapterDrawer ? dom.chapterDrawer.classList.contains('is-hidden') : false;
+      if (willOpen) {
+        renderChapterList();
+        setHidden(dom.helpModal, true);
+      }
+      setHidden(dom.chapterDrawer, !willOpen);
+    });
+  }
+
+  if (dom.btnCloseChapters) {
+    dom.btnCloseChapters.addEventListener('click', () => {
+      unlockAudio('tap');
+      setHidden(dom.chapterDrawer, true);
+    });
+  }
+
+  if (dom.chapterDrawer) {
+    dom.chapterDrawer.addEventListener('click', (e) => {
+      if (e.target === dom.chapterDrawer) {
+        setHidden(dom.chapterDrawer, true);
+      }
+    });
+  }
+
+  // Wire Audio, Theme & Help Cluster
+  if (dom.btnAmbient) {
+    dom.btnAmbient.addEventListener('click', async () => {
+      ambientActive = !ambientActive;
+      syncAmbientButton();
+      await unlockAudio('tap');
+      audio.setAmbient(ambientActive);
+    });
+  }
+
+  if (dom.btnMute) {
+    dom.btnMute.addEventListener('click', async () => {
+      isMuted = !isMuted;
+      syncMuteButton();
+      await unlockAudio(null);
+      audio.setMuted(isMuted);
+      if (!isMuted) {
+        audio.playUiClick('tap');
+      }
+    });
+  }
+
+  if (dom.btnTheme) {
+    dom.btnTheme.addEventListener('click', () => {
+      unlockAudio('mode');
+      applyTheme(currentTheme === 'washi' ? 'urushi' : 'washi');
+    });
+  }
+
+  if (dom.btnHelp) {
+    dom.btnHelp.addEventListener('click', () => {
+      unlockAudio('tap');
+      const willOpen = dom.helpModal ? dom.helpModal.classList.contains('is-hidden') : false;
+      if (willOpen) {
+        setHidden(dom.chapterDrawer, true);
+      }
+      setHidden(dom.helpModal, !willOpen);
+    });
+  }
+
+  if (dom.btnCloseHelp) {
+    dom.btnCloseHelp.addEventListener('click', () => {
+      unlockAudio('tap');
+      setHidden(dom.helpModal, true);
+    });
+  }
+
+  if (dom.helpModal) {
+    dom.helpModal.addEventListener('click', (e) => {
+      if (e.target === dom.helpModal) {
+        setHidden(dom.helpModal, true);
+      }
+    });
+  }
+
+  // Wire Tool Dock & Playback Controls
+  for (const btn of toolButtons) {
+    btn.addEventListener('click', () => {
+      unlockAudio(null);
+      const tool = btn.dataset.tool;
+      if (tool) {
+        selectTool(tool, true);
+      }
+    });
+  }
+
+  if (dom.btnEmit) {
+    dom.btnEmit.addEventListener('click', () => {
+      unlockAudio('tap');
+      if (isPaused) {
+        isPaused = false;
+        syncPauseButton();
+      }
+      world.spawnBurst();
+    });
+  }
+
+  if (dom.btnPause) {
+    dom.btnPause.addEventListener('click', () => {
+      unlockAudio('tap');
+      isPaused = !isPaused;
+      syncPauseButton();
+    });
+  }
+
+  if (dom.btnUndo) {
+    dom.btnUndo.addEventListener('click', () => {
+      unlockAudio(null);
+      cancelDemoHint();
+      const undone = world.undoStroke();
+      updateInkHud();
+      if (audioUnlocked && !isMuted) {
+        audio.playUiClick(undone ? 'erase' : 'tap');
+      }
+    });
+  }
+
+  if (dom.btnClear) {
+    dom.btnClear.addEventListener('click', () => {
+      unlockAudio(null);
+      cancelDemoHint();
+      cancelVictoryTimer();
+      world.clearStrokes();
+      world.clearPearls();
+      updateInkHud();
+      if (audioUnlocked && !isMuted) {
+        audio.playUiClick('erase');
+      }
+    });
+  }
+
+  if (dom.btnDemoHint) {
+    dom.btnDemoHint.addEventListener('click', () => {
+      playDemoHintSolution();
+    });
+  }
+
+  // Wire Sandbox Panel Controls
+  if (dom.btnToggleSandboxPanel && dom.sandboxPanel) {
+    dom.btnToggleSandboxPanel.addEventListener('click', () => {
+      unlockAudio('tap');
+      const collapsed = dom.sandboxPanel.classList.toggle('is-collapsed');
+      dom.btnToggleSandboxPanel.setAttribute('aria-expanded', String(!collapsed));
+      const labelSpan = dom.btnToggleSandboxPanel.querySelector('span');
+      if (labelSpan) {
+        labelSpan.textContent = collapsed ? 'Open' : 'Fold';
+      }
+    });
+  }
+
+  if (dom.selectScale) {
+    dom.selectScale.addEventListener('change', () => {
+      unlockAudio('tap');
+      audio.setScale(dom.selectScale.value);
+    });
+  }
+
+  function applySandboxSliders() {
+    const bpm = Number(dom.sliderBpm?.value) || 72;
+    const gravityPct = Number(dom.sliderGravity?.value) || 100;
+    if (dom.valBpm) dom.valBpm.textContent = `${bpm}`;
+    if (dom.valGravity) dom.valGravity.textContent = `${gravityPct}%`;
+    world.setSandboxParams({ bpm, gravityScale: gravityPct / 100 });
+  }
+
+  if (dom.sliderBpm) {
+    dom.sliderBpm.addEventListener('input', applySandboxSliders);
+  }
+  if (dom.sliderGravity) {
+    dom.sliderGravity.addEventListener('input', applySandboxSliders);
+  }
+
+  // Wire Victory Modal Buttons
+  if (dom.btnReplayLevel) {
+    dom.btnReplayLevel.addEventListener('click', () => {
+      unlockAudio('mode');
+      setHidden(dom.victoryModal, true);
+      loadJourneyLevel(currentLevelIndex);
+    });
+  }
+
+  if (dom.btnNextLevel) {
+    dom.btnNextLevel.addEventListener('click', () => {
+      unlockAudio('seal');
+      setHidden(dom.victoryModal, true);
+      const nextIdx = (currentLevelIndex + 1) % LEVELS.length;
+      loadJourneyLevel(nextIdx);
+    });
+  }
+
+  if (dom.btnVictorySandbox) {
+    dom.btnVictorySandbox.addEventListener('click', () => {
+      unlockAudio('mode');
+      setHidden(dom.victoryModal, true);
+      enterSandboxMode(0);
+    });
+  }
+
+  // Subtle hover micro-sound on interactive buttons
+  const hoverTargets = document.querySelectorAll('button');
+  hoverTargets.forEach((btn) => {
+    btn.addEventListener('pointerenter', () => {
+      if (!audioUnlocked || isMuted || btn.disabled) return;
+      const now = performance.now();
+      if (now - lastHoverSoundAt > 75) {
+        lastHoverSoundAt = now;
+        audio.playUiHover();
+      }
+    });
+  });
+
+  // Keyboard Shortcuts
+  window.addEventListener('keydown', (e) => {
+    const target = e.target;
+    if (
+      target instanceof HTMLInputElement ||
+      target instanceof HTMLSelectElement ||
+      target instanceof HTMLTextAreaElement ||
+      (target instanceof HTMLElement && target.isContentEditable)
+    ) {
+      return;
+    }
+
+    if (e.key === 'Escape') {
+      if (activePointerId !== null) {
+        cancelActiveDraft();
+        return;
+      }
+      let closedAny = false;
+      if (isOverlayOpen(dom.helpModal)) {
+        setHidden(dom.helpModal, true);
+        closedAny = true;
+      }
+      if (isOverlayOpen(dom.chapterDrawer)) {
+        setHidden(dom.chapterDrawer, true);
+        closedAny = true;
+      }
+      if (isOverlayOpen(dom.victoryModal)) {
+        setHidden(dom.victoryModal, true);
+        closedAny = true;
+      }
+      if (closedAny && audioUnlocked && !isMuted) {
+        audio.playUiClick('tap');
+      }
+      return;
+    }
+
+    if (isIntroOpen()) return;
+
+    if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (e.key >= '1' && e.key <= '5') {
+        const idx = Number(e.key) - 1;
+        selectTool(TOOL_ORDER[idx], true);
+        return;
+      }
+
+      if (e.code === 'Space') {
+        if (target instanceof HTMLButtonElement) return;
+        e.preventDefault();
+        isPaused = !isPaused;
+        syncPauseButton();
+        if (audioUnlocked && !isMuted) audio.playUiClick('tap');
+        return;
+      }
+
+      if (e.key === 'e' || e.key === 'E') {
+        e.preventDefault();
+        if (isPaused) {
+          isPaused = false;
+          syncPauseButton();
+        }
+        world.spawnBurst();
+        if (audioUnlocked && !isMuted) audio.playUiClick('tap');
+        return;
+      }
+
+      if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        cancelDemoHint();
+        cancelVictoryTimer();
+        world.clearStrokes();
+        world.clearPearls();
+        updateInkHud();
+        if (audioUnlocked && !isMuted) audio.playUiClick('erase');
+        return;
+      }
+
+      if (e.key === 'm' || e.key === 'M') {
+        e.preventDefault();
+        isMuted = !isMuted;
+        syncMuteButton();
+        audio.setMuted(isMuted);
+        if (!isMuted && audioUnlocked) audio.playUiClick('tap');
+        return;
+      }
+
+      if (e.key === 't' || e.key === 'T') {
+        e.preventDefault();
+        applyTheme(currentTheme === 'washi' ? 'urushi' : 'washi');
+        if (audioUnlocked && !isMuted) audio.playUiClick('mode');
+        return;
+      }
+    }
+
+    if ((e.key === 'z' || e.key === 'Z') && !e.altKey) {
+      e.preventDefault();
+      cancelDemoHint();
+      const undone = world.undoStroke();
+      updateInkHud();
+      if (audioUnlocked && !isMuted) {
+        audio.playUiClick(undone ? 'erase' : 'tap');
+      }
+    }
+  });
+
+  // Responsive Stage Resize
+  const handleResize = () => renderer.resize();
+  window.addEventListener('resize', handleResize);
+  if (typeof ResizeObserver !== 'undefined' && dom.stageContainer) {
+    const ro = new ResizeObserver(handleResize);
+    ro.observe(dom.stageContainer);
+  }
+
+  // Initial Setup & Living Title Background (SANDBOX_PRESETS[0] running silently behind #intro-overlay)
+  applyTheme(currentTheme);
+  syncAmbientButton();
+  syncMuteButton();
+  syncPauseButton();
+  populateSandboxControls();
+  renderChapterList();
+  renderer.resize();
+
+  if (SANDBOX_PRESETS.length > 0) {
+    world.loadSandboxPreset(SANDBOX_PRESETS[0]);
+  } else if (LEVELS.length > 0) {
+    loadJourneyLevel(currentLevelIndex);
+  }
+
+  if (!isIntroOpen()) {
+    loadJourneyLevel(currentLevelIndex);
+  }
+
+  // Main 60fps Simulation & Render Loop
+  let lastFrameTime = performance.now();
+
+  function tick(now) {
+    const dt = clamp((now - lastFrameTime) / 1000, 0.001, 0.033);
+    lastFrameTime = now;
+
+    const introVisible = isIntroOpen();
+
+    if (!isPaused && !demoDrawing) {
+      const wasWon = Boolean(world.getState()?.levelWon);
+      const events = world.step(dt) || [];
+
+      if (events.length > 0) {
+        renderer.ingestEvents(events);
+      }
+
+      let sawWinEvent = false;
+      for (const ev of events) {
+        if (!introVisible && audioUnlocked) {
+          audio.handlePhysicsEvent(ev);
+        }
+        if (ev.type === 'level_win') {
+          sawWinEvent = true;
+        }
+      }
+
+      const nowWon = Boolean(world.getState()?.levelWon);
+      if (!introVisible && currentMode === 'journey' && (sawWinEvent || (!wasWon && nowWon))) {
+        if (!sawWinEvent && audioUnlocked && !isMuted) {
+          audio.playLevelComplete();
+        }
+        handleLevelVictory();
+      }
+    }
+
+    const interactionState = {
+      activeTool: pointerMode === 'erase' ? 'erase' : activeTool,
+      draftStroke,
+      hoverWorld,
+      paused: isPaused,
+    };
+
+    renderer.render(world.getState(), interactionState);
+
+    if (dom.oscCanvas) {
+      audio.getWaveformData(waveBuf);
+      renderer.renderOscilloscope(dom.oscCanvas, waveBuf);
+    }
+
+    window.requestAnimationFrame(tick);
+  }
+
+  window.requestAnimationFrame(tick);
+
+  const api = {
+    audio,
+    world,
+    renderer,
+    loadJourneyLevel,
+    enterSandboxMode,
+    playDemoHintSolution,
+    selectTool,
+    applyTheme,
+    getMode: () => currentMode,
+    getCurrentLevelIndex: () => currentLevelIndex,
+  };
+  window.__SUMI_NE__ = api;
+  return api;
+}
+
+if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => initSumiNeApp(), { once: true });
+  } else {
+    initSumiNeApp();
+  }
+}

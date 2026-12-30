@@ -1,0 +1,4 @@
+.DS_Store
+*.log
+tests/*.png
+tests/__pycache__/

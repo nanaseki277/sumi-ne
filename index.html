@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="washi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>墨音 · SUMI-NE — Ink, Gold &amp; Resonance</title>
+  <meta name="description" content="墨音 · SUMI-NE — An editorial Japanese sumi-e and kintsugi musical physics puzzle game and kinetic Zen sound garden.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='6' fill='%23C84B31'/%3E%3Crect x='9' y='9' width='46' height='46' rx='3' fill='none' stroke='%23FAF6EE' stroke-width='2.5'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='serif' font-size='28' font-weight='700' fill='%23FAF6EE'%3E墨%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./src/styles.css">
+</head>
+<body>
+  <!-- 1. Full-Bleed Responsive Canvas Stage -->
+  <main id="stage-container" aria-label="Sumi-Ne Musical Canvas Stage">
+    <canvas id="game-canvas"></canvas>
+  </main>
+
+  <!-- 2. Poetic Title / Intro Overlay -->
+  <section id="intro-overlay" aria-labelledby="intro-main-heading">
+    <div class="intro-bookplate washi-surface">
+      <span class="bookplate-corner tl" aria-hidden="true"></span>
+      <span class="bookplate-corner tr" aria-hidden="true"></span>
+      <span class="bookplate-corner bl" aria-hidden="true"></span>
+      <span class="bookplate-corner br" aria-hidden="true"></span>
+
+      <div class="hanko-emblem-wrap">
+        <div class="hanko-seal" role="img" aria-label="Sumi-Ne Vermilion Artist Seal">
+          <span>墨</span>
+          <span>音</span>
+        </div>
+      </div>
+
+      <h1 id="intro-main-heading" class="intro-title">墨音<span class="title-dot">·</span>SUMI-NE</h1>
+      <p class="intro-subtitle">Ink, Gold &amp; Resonance — A Kinetic Sound Garden</p>
+      <div class="intro-rule" aria-hidden="true"></div>
+      <p class="intro-description">
+        Brush resonant sumi-e bamboo, taut 24k kintsugi strings, mountain breeze, and temple seals upon living washi to awaken spirit lanterns in harmony.
+      </p>
+
+      <div class="intro-actions">
+        <button type="button" id="btn-enter-journey" class="intro-btn intro-btn-primary">
+          <span class="intro-btn-label">物語 · Begin Journey</span>
+          <span class="intro-btn-sub">Eight Poetic Chapters</span>
+        </button>
+        <button type="button" id="btn-enter-sandbox" class="intro-btn">
+          <span class="intro-btn-label">自在 · Zen Sound Garden</span>
+          <span class="intro-btn-sub">Freeform &amp; Kinetic Machines</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Top Floating HUD -->
+  <header id="top-hud" aria-label="Game Controls and Ink Meter">
+    <!-- Left Cluster: Home Seal, Mode Tabs & Chapter Trigger -->
+    <div class="hud-cluster hud-left washi-surface">
+      <button type="button" id="btn-home" title="Return to Title Screen" aria-label="Return to Title Screen">
+        <span class="mini-hanko" aria-hidden="true">墨</span>
+        <span class="brand-wordmark">SUMI-NE</span>
+      </button>
+
+      <span class="hud-sep" aria-hidden="true"></span>
+
+      <nav class="mode-switcher" aria-label="Game Mode">
+        <button type="button" id="tab-journey" class="mode-tab is-active" data-mode="journey">
+          <span>物語</span>
+          <span class="mode-en">· Journey</span>
+        </button>
+        <button type="button" id="tab-sandbox" class="mode-tab" data-mode="sandbox">
+          <span>自在</span>
+          <span class="mode-en">· Garden</span>
+        </button>
+      </nav>
+
+      <button type="button" id="btn-chapters" title="Select Chapter" aria-label="Open Chapter Selection">
+        <span id="current-chapter-label">壹 · 初露 First Dew</span>
+        <svg class="chapter-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 6l4 4 4-4"></path>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Center Cluster: Ink Budget Meter & 3 Hanko Star Seals -->
+    <div id="ink-meter-wrap" class="washi-surface" aria-label="Ink Budget and Seal Thresholds">
+      <span class="ink-meter-title">墨量 · Ink</span>
+      <div class="ink-bar-track" aria-hidden="true">
+        <div id="ink-bar-fill"></div>
+      </div>
+      <span id="ink-text">320 / 320 墨</span>
+      <div class="ink-stars" aria-label="Three-seal harmony thresholds">
+        <span id="star-1" class="ink-star is-active" title="First Seal">印</span>
+        <span id="star-2" class="ink-star is-active" title="Second Seal">印</span>
+        <span id="star-3" class="ink-star is-active" title="Third Seal">印</span>
+      </div>
+    </div>
+
+    <!-- Right Cluster: Oscilloscope, Ambiance, Mute, Theme & Guide -->
+    <div class="hud-cluster hud-right washi-surface">
+      <div class="osc-frame" title="Live Resonance Waveform">
+        <canvas id="osc-canvas" width="72" height="24" aria-label="Audio waveform"></canvas>
+      </div>
+
+      <button type="button" id="btn-ambient" class="hud-icon-btn is-active" title="Toggle Suikinkutsu Water-Harp Ambiance" aria-label="Toggle Suikinkutsu Water-Harp Ambiance" aria-pressed="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3.5c-2.6 3.5-4.5 6-4.5 8.5a4.5 4.5 0 0 0 9 0c0-2.5-1.9-5-4.5-8.5z"></path>
+          <path d="M5 19.2c2 .9 4.5 1.3 7 1.3s5-.4 7-1.3"></path>
+        </svg>
+      </button>
+
+      <button type="button" id="btn-mute" class="hud-icon-btn" title="Mute / Unmute Master Audio (M)" aria-label="Toggle Master Audio Mute" aria-pressed="false">
+        <svg class="icon-unmuted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M11 5L6 9H3v6h3l5 4V5z"></path>
+          <path d="M15.5 8.5a5 5 0 0 1 0 7"></path>
+          <path d="M18.5 6a8.5 8.5 0 0 1 0 12"></path>
+        </svg>
+        <svg class="icon-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M11 5L6 9H3v6h3l5 4V5z"></path>
+          <path d="M22 9l-6 6"></path>
+          <path d="M16 9l6 6"></path>
+        </svg>
+      </button>
+
+      <button type="button" id="btn-theme" class="hud-icon-btn" title="Switch Dawn Washi / Urushi Night (T)" aria-label="Switch Theme">
+        <!-- Crescent Moon shown in Washi mode to invite Urushi Night -->
+        <svg class="icon-theme-urushi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"></path>
+        </svg>
+        <!-- Rising Sun shown in Urushi Night mode to invite Dawn Washi -->
+        <svg class="icon-theme-washi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4.2"></circle>
+          <path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"></path>
+        </svg>
+      </button>
+
+      <button type="button" id="btn-help" class="hud-icon-btn" title="Instruments &amp; Shortcuts Guide" aria-label="Open Instruments and Shortcuts Guide">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"></circle>
+          <path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.8c0 1.7-2.4 2.2-2.4 3.6"></path>
+          <circle cx="12" cy="17.2" r="0.6" fill="currentColor"></circle>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- 4. Subtle Non-Blocking Chapter Poetic Banner -->
+  <aside id="level-banner" aria-live="polite">
+    <span id="banner-chapter">Chapter 1 · 壹</span>
+    <h2 id="banner-title">壹 · 初露 First Dew</h2>
+    <p id="banner-hint">Brush a gentle curved bamboo stroke beneath the falling dewdrop to guide it into the spirit lantern.</p>
+  </aside>
+
+  <!-- 5. Bottom Instrument & Playback Dock -->
+  <footer id="tool-dock" class="washi-surface" aria-label="Musical Brush Instruments and Playback Controls">
+    <div class="tool-group" role="toolbar" aria-label="Musical Brush Instruments">
+      <button type="button" id="tool-bamboo" class="tool-btn is-active" data-tool="bamboo" title="墨竹 · Sumi Bamboo (1)" aria-pressed="true">
+        <svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 18c4.5-7.5 10.5-11 16-12"></path>
+          <path d="M10.5 9.2l2.2 2.4"></path>
+          <path d="M6.5 13.8l2.2 2.2"></path>
+        </svg>
+        <span class="tool-label-stack">
+          <span class="tool-kanji">墨竹</span>
+          <span class="tool-en">· Bamboo</span>
+        </span>
+        <span class="key-hint" aria-hidden="true">1</span>
+      </button>
+
+      <button type="button" id="tool-koto" class="tool-btn" data-tool="koto" title="金繕 · Kintsugi Koto String (2)" aria-pressed="false">
+        <svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="4.5" y1="18.5" x2="19.5" y2="5.5"></line>
+          <circle cx="4.5" cy="18.5" r="2"></circle>
+          <circle cx="19.5" cy="5.5" r="2"></circle>
+          <path d="M11 15.5l1.5-4.5 4.2 1.8"></path>
+        </svg>
+        <span class="tool-label-stack">
+          <span class="tool-kanji">金繕</span>
+          <span class="tool-en">· Koto</span>
+        </span>
+        <span class="key-hint" aria-hidden="true">2</span>
+      </button>
+
+      <button type="button" id="tool-wind" class="tool-btn" data-tool="wind" title="青嵐 · Mountain Wind Ribbon (3)" aria-pressed="false">
+        <svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3.5 9.5h11a2.5 2.5 0 1 0-2.4-3.2"></path>
+          <path d="M3.5 14h14a2.5 2.5 0 1 1-2.4 3.2"></path>
+          <path d="M5.5 18h6.5"></path>
+        </svg>
+        <span class="tool-label-stack">
+          <span class="tool-kanji">青嵐</span>
+          <span class="tool-en">· Wind</span>
+        </span>
+        <span class="key-hint" aria-hidden="true">3</span>
+      </button>
+
+      <button type="button" id="tool-bell" class="tool-btn" data-tool="bell" title="朱印 · Vermilion Temple Bell Seal (4)" aria-pressed="false">
+        <svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="4.5" y="4.5" width="15" height="15" rx="3"></rect>
+          <circle cx="12" cy="12" r="4"></circle>
+          <circle cx="12" cy="12" r="1" fill="currentColor"></circle>
+        </svg>
+        <span class="tool-label-stack">
+          <span class="tool-kanji">朱印</span>
+          <span class="tool-en">· Bell</span>
+        </span>
+        <span class="key-hint" aria-hidden="true">4</span>
+      </button>
+
+      <button type="button" id="tool-erase" class="tool-btn" data-tool="erase" title="拭墨 · Wash &amp; Erase Stroke (5 or Right-Click)" aria-pressed="false">
+        <svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 7l-8.5 8.5a2.1 2.1 0 0 1-3 0l-2-2a2.1 2.1 0 0 1 0-3L13 2l5 5z"></path>
+          <path d="M4 20h16"></path>
+        </svg>
+        <span class="tool-label-stack">
+          <span class="tool-kanji">拭墨</span>
+          <span class="tool-en">· Erase</span>
+        </span>
+        <span class="key-hint" aria-hidden="true">5</span>
+      </button>
+    </div>
+
+    <span class="dock-divider" aria-hidden="true"></span>
+
+    <div class="playback-group" role="group" aria-label="Playback and Stroke Actions">
+      <button type="button" id="btn-emit" class="dock-action-btn" title="Release Pearl Burst (E)" aria-label="Emit Pearl Burst">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 4c-2.5 3.4-4 5.6-4 7.8a4 4 0 0 0 8 0C16 9.6 14.5 7.4 12 4z"></path>
+          <path d="M6.5 19.5c1.7.7 3.6 1 5.5 1s3.8-.3 5.5-1"></path>
+        </svg>
+        <span class="dock-action-label">露 · Emit</span>
+      </button>
+
+      <button type="button" id="btn-pause" class="dock-action-btn" title="Pause / Resume Flow (Space)" aria-label="Pause or Resume Simulation" aria-pressed="false">
+        <svg class="icon-pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="9" y1="6" x2="9" y2="18"></line>
+          <line x1="15" y1="6" x2="15" y2="18"></line>
+        </svg>
+        <svg class="icon-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="8,5.5 18.5,12 8,18.5"></polygon>
+        </svg>
+        <span class="dock-action-label">靜 · Flow</span>
+      </button>
+
+      <button type="button" id="btn-undo" class="dock-action-btn" title="Undo Last Stroke (Z)" aria-label="Undo Last Stroke">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 14L4 9l5-5"></path>
+          <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H12"></path>
+        </svg>
+        <span class="dock-action-label">Undo</span>
+      </button>
+
+      <button type="button" id="btn-clear" class="dock-action-btn" title="Clear All Strokes (R)" aria-label="Clear All Strokes">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 6h18"></path>
+          <path d="M8 6V4h8v2"></path>
+          <path d="M6 6l1 14h10l1-14"></path>
+        </svg>
+        <span class="dock-action-label">Clear</span>
+      </button>
+
+      <button type="button" id="btn-demo-hint" class="dock-action-btn" title="Preview Poetic Chapter Solution" aria-label="Inspire Chapter Solution">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"></path>
+          <path d="M18 16.5l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8.8-1.9z"></path>
+        </svg>
+        <span class="dock-action-label">靈感 · Inspire</span>
+      </button>
+    </div>
+  </footer>
+
+  <!-- 6. Zen Sandbox Collapsible Floating Card -->
+  <aside id="sandbox-panel" class="washi-surface is-hidden" aria-label="Zen Sound Garden Controls">
+    <div class="sandbox-header">
+      <h2 class="sandbox-title">
+        <span class="sandbox-title-dot" aria-hidden="true"></span>
+        <span>庭園調律 · Sound Garden</span>
+      </h2>
+      <button type="button" id="btn-toggle-sandbox-panel" aria-expanded="true" aria-label="Collapse or Expand Sound Garden Panel">
+        <span>Fold</span>
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 10l4-4 4 4"></path>
+        </svg>
+      </button>
+    </div>
+
+    <div class="sandbox-body">
+      <div class="control-field">
+        <div class="control-label-row">
+          <label class="control-label" for="select-scale">音階 · Musical Scale</label>
+        </div>
+        <div class="select-wrap">
+          <select id="select-scale">
+            <option value="yo">陽 · Yo Pentatonic</option>
+            <option value="miyakobushi">都節 · Miyako-bushi</option>
+            <option value="ryukyu">琉球 · Ryukyu</option>
+            <option value="lydian">天籟 · Lydian</option>
+            <option value="wholetone">夢浮 · Whole-Tone</option>
+          </select>
+          <svg class="select-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 6l4 4 4-4"></path>
+          </svg>
+        </div>
+      </div>
+
+      <div class="control-field">
+        <div class="control-label-row">
+          <label class="control-label" for="slider-bpm">拍節 · Pulse Tempo (BPM)</label>
+          <span id="val-bpm" class="control-val">72</span>
+        </div>
+        <input type="range" id="slider-bpm" min="30" max="160" value="72">
+      </div>
+
+      <div class="control-field">
+        <div class="control-label-row">
+          <label class="control-label" for="slider-gravity">重力 · Dew Gravity</label>
+          <span id="val-gravity" class="control-val">100%</span>
+        </div>
+        <input type="range" id="slider-gravity" min="20" max="180" value="100">
+      </div>
+
+      <div class="preset-section-label">機關庭園 · Kinetic Machines</div>
+      <div id="preset-list" role="group" aria-label="Kinetic Sound Sculptures"></div>
+    </div>
+  </aside>
+
+  <!-- 7. Chapter Selection Drawer / Modal -->
+  <div id="chapter-drawer" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="chapter-drawer-heading">
+    <div class="modal-card chapter-modal-card">
+      <div class="modal-header">
+        <div class="modal-heading-group">
+          <span class="modal-eyebrow">八章絵巻 · EIGHT FOLIOS</span>
+          <h2 id="chapter-drawer-heading" class="modal-title">物語 · Select Chapter</h2>
+        </div>
+        <button type="button" id="btn-close-chapters" class="modal-close-btn" aria-label="Close Chapter Selection">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div id="chapter-list" aria-label="Journey Chapters"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8. Chapter Victory Modal -->
+  <div id="victory-modal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="victory-title">
+    <div class="modal-card victory-modal-card">
+      <div class="victory-stamp-stage" aria-hidden="true">
+        <span class="victory-stamp-ring"></span>
+        <div class="victory-hanko-stamp">
+          <span>圓</span>
+          <span>諧</span>
+          <span>滿</span>
+          <span>和</span>
+        </div>
+      </div>
+
+      <div class="victory-eyebrow">諧和成就 · HARMONY AWAKENED</div>
+      <h2 id="victory-title">壹 · 初露 First Dew</h2>
+      <p id="victory-ink-stat">Ink Spent: 0 / 320 墨</p>
+
+      <div id="victory-stars" aria-label="Earned Harmony Seals">
+        <span class="victory-star is-earned">印</span>
+        <span class="victory-star is-earned">印</span>
+        <span class="victory-star is-earned">印</span>
+      </div>
+
+      <div class="victory-actions">
+        <button type="button" id="btn-replay-level" class="modal-btn">再描 · Replay</button>
+        <button type="button" id="btn-next-level" class="modal-btn modal-btn-primary">次章 · Next Chapter</button>
+        <button type="button" id="btn-victory-sandbox" class="modal-btn">自在 · Sound Garden</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 9. Concise Instruments & Shortcuts Guide Modal -->
+  <div id="help-modal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="help-modal-heading">
+    <div class="modal-card help-modal-card">
+      <div class="modal-header">
+        <div class="modal-heading-group">
+          <span class="modal-eyebrow">筆法指南 · CALLIGRAPHY &amp; RESONANCE</span>
+          <h2 id="help-modal-heading" class="modal-title">Instruments of Sumi-Ne</h2>
+        </div>
+        <button type="button" id="btn-close-help" class="modal-close-btn" aria-label="Close Guide">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <p class="help-intro">
+          Guide falling pearl dewdrops to illuminate every spirit lantern simultaneously. Shorter strokes sing higher notes; economize your sumi ink to earn all three vermilion seals.
+        </p>
+
+        <div class="guide-instruments">
+          <div class="guide-item">
+            <h3 class="guide-item-title">
+              <span>墨竹 · Sumi Bamboo</span>
+              <span class="key-hint">1</span>
+            </h3>
+            <p>Curved calligraphy strokes with buoyant hollow marimba resonance.</p>
+          </div>
+
+          <div class="guide-item">
+            <h3 class="guide-item-title">
+              <span>金繕 · Kintsugi Koto</span>
+              <span class="key-hint">2</span>
+            </h3>
+            <p>Stretch taut 24k gold strings between two pins for high-energy plucked bounces.</p>
+          </div>
+
+          <div class="guide-item">
+            <h3 class="guide-item-title">
+              <span>青嵐 · Mountain Wind</span>
+              <span class="key-hint">3</span>
+            </h3>
+            <p>Verdurous breeze ribbons that lift pearls over dry stones with shakuhachi swells.</p>
+          </div>
+
+          <div class="guide-item">
+            <h3 class="guide-item-title">
+              <span>朱印 · Vermilion Bell</span>
+              <span class="key-hint">4</span>
+            </h3>
+            <p>Click or drag radius to stamp bronze temple bumpers that split pearl streams.</p>
+          </div>
+        </div>
+
+        <div class="shortcuts-box">
+          <h3 class="shortcuts-heading">鍵盤捷徑 · Keyboard Shortcuts</h3>
+          <div class="shortcuts-grid">
+            <div class="shortcut-row"><kbd>1</kbd>–<kbd>5</kbd> <span>Brushes &amp; Eraser</span></div>
+            <div class="shortcut-row"><kbd>Right-Click</kbd> <span>Wash / Erase</span></div>
+            <div class="shortcut-row"><kbd>Space</kbd> <span>Pause / Flow</span></div>
+            <div class="shortcut-row"><kbd>E</kbd> <span>Emit Dew Burst</span></div>
+            <div class="shortcut-row"><kbd>Z</kbd> <span>Undo Stroke</span></div>
+            <div class="shortcut-row"><kbd>R</kbd> <span>Clear Canvas</span></div>
+            <div class="shortcut-row"><kbd>M</kbd> <span>Mute Audio</span></div>
+            <div class="shortcut-row"><kbd>T</kbd> <span>Washi / Urushi</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
