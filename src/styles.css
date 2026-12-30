@@ -2081,15 +2081,15 @@ input[type="range"]::-moz-range-thumb {
 
   .tool-group {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 4px;
   }
 
   .tool-btn {
     flex-direction: column;
     justify-content: center;
-    gap: 3px;
-    padding: 6px 4px;
+    gap: 2px;
+    padding: 5px 3px;
   }
 
   .tool-btn .key-hint {
@@ -2320,9 +2320,29 @@ input[type="range"]::-moz-range-thumb {
   border-color: var(--border-strong);
 }
 
+@media (max-width: 1360px) and (min-width: 821px) {
+  #tool-dock {
+    gap: 5px;
+    padding: 6px 8px;
+  }
+
+  .tool-btn {
+    padding: 6px 8px;
+    gap: 5px;
+  }
+
+  .tool-btn .tool-en {
+    display: none;
+  }
+
+  .dock-action-btn {
+    padding: 0 8px;
+  }
+}
+
 @media (max-width: 820px) {
   .tutorial-coach {
-    bottom: calc(114px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(166px + env(safe-area-inset-bottom, 0px));
     max-width: calc(100vw - 24px);
     padding: 8px 12px;
     gap: 10px;
@@ -2335,7 +2355,7 @@ input[type="range"]::-moz-range-thumb {
 
 @media (max-width: 580px) {
   .tutorial-coach {
-    bottom: calc(122px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(172px + env(safe-area-inset-bottom, 0px));
     max-width: calc(100vw - 16px);
     padding: 7px 10px;
     gap: 8px;

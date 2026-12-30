@@ -9,6 +9,9 @@ export const TOOL_INK_COST = {
   koto: 1.15,
   wind: 0.85,
   bell: 90,
+  taiko: 95,
+  biwa: 1.05,
+  chime: 0.65,
 };
 
 const PHYS_SUBSTEPS = 4;
@@ -413,24 +416,26 @@ export class PhysicsWorld {
     if (!type || !Object.prototype.hasOwnProperty.call(TOOL_INK_COST, type)) {
       return 0;
     }
-    if (type === 'bell') {
+    if (type === 'bell' || type === 'taiko') {
+      const minR = type === 'taiko' ? 26 : PHYS_BELL_MIN_RADIUS;
+      const maxR = type === 'taiko' ? 64 : PHYS_BELL_MAX_RADIUS;
       const r = physClamp(
-        Number.isFinite(radius) ? radius : 36,
-        PHYS_BELL_MIN_RADIUS,
-        PHYS_BELL_MAX_RADIUS
+        Number.isFinite(radius) ? radius : (type === 'taiko' ? 38 : 36),
+        minR,
+        maxR
       );
-      return Math.max(1, Math.round(TOOL_INK_COST.bell * (r / 36)));
+      return Math.max(1, Math.round(TOOL_INK_COST[type] * (r / 36)));
     }
 
     const clean = physSanitizePoints(points);
     if (clean.length < 2) return 0;
 
-    if (type === 'koto') {
+    if (type === 'koto' || type === 'biwa') {
       const p0 = clean[0];
       const p1 = clean[clean.length - 1];
       const len = Math.hypot(p1.x - p0.x, p1.y - p0.y);
       if (len < 1) return 0;
-      return Math.max(1, Math.round(len * TOOL_INK_COST.koto));
+      return Math.max(1, Math.round(len * TOOL_INK_COST[type]));
     }
 
     const resampled = physSmoothAndResample(clean, 12);
@@ -470,18 +475,20 @@ export class PhysicsWorld {
 
     let stroke = null;
 
-    if (type === 'bell') {
+    if (type === 'bell' || type === 'taiko') {
       const clean = physSanitizePoints(rawPoints);
       if (clean.length < 1) return null;
       const center = { x: clean[0].x, y: clean[0].y };
+      const minR = type === 'taiko' ? 26 : PHYS_BELL_MIN_RADIUS;
+      const maxR = type === 'taiko' ? 64 : PHYS_BELL_MAX_RADIUS;
       const r = physClamp(
-        Number.isFinite(strokeInput.radius) ? strokeInput.radius : 34,
-        PHYS_BELL_MIN_RADIUS,
-        PHYS_BELL_MAX_RADIUS
+        Number.isFinite(strokeInput.radius) ? strokeInput.radius : (type === 'taiko' ? 38 : 34),
+        minR,
+        maxR
       );
       stroke = {
         id: `st_${this._nextStrokeId++}`,
-        type: 'bell',
+        type,
         points: [center],
         x: center.x,
         y: center.y,
@@ -493,7 +500,7 @@ export class PhysicsWorld {
         vibration: 0,
         createdAt: this.time,
       };
-    } else if (type === 'koto') {
+    } else if (type === 'koto' || type === 'biwa') {
       const clean = physSanitizePoints(rawPoints);
       if (clean.length < 2) return null;
       const p0 = { x: clean[0].x, y: clean[0].y };
@@ -503,15 +510,15 @@ export class PhysicsWorld {
       const { segs } = physBuildSegments([p0, p1]);
       stroke = {
         id: `st_${this._nextStrokeId++}`,
-        type: 'koto',
+        type,
         points: [p0, p1],
         ax: p0.x,
         ay: p0.y,
         bx: p1.x,
         by: p1.y,
-        thickness: PHYS_KOTO_THICKNESS,
-        restitution: PHYS_KOTO_RESTITUTION,
-        minBounce: PHYS_KOTO_MIN_BOUNCE,
+        thickness: type === 'biwa' ? 6 : PHYS_KOTO_THICKNESS,
+        restitution: type === 'biwa' ? 0.74 : PHYS_KOTO_RESTITUTION,
+        minBounce: type === 'biwa' ? 175 : PHYS_KOTO_MIN_BOUNCE,
         cost,
         length: len,
         pitchNorm: physLengthToPitchNorm(len),
@@ -522,18 +529,19 @@ export class PhysicsWorld {
         createdAt: this.time,
         _segs: segs,
       };
-    } else if (type === 'bamboo') {
+    } else if (type === 'bamboo' || type === 'chime') {
       const pts = physSmoothAndResample(rawPoints, 12);
       if (pts.length < 2) return null;
       const { segs, totalLen } = physBuildSegments(pts);
       if (totalLen < 20 || segs.length === 0) return null;
       stroke = {
         id: `st_${this._nextStrokeId++}`,
-        type: 'bamboo',
+        type,
         points: pts,
-        thickness: PHYS_BAMBOO_THICKNESS,
+        thickness: type === 'chime' ? 9 : PHYS_BAMBOO_THICKNESS,
         restitution: PHYS_BAMBOO_RESTITUTION,
         minBounce: PHYS_BAMBOO_MIN_BOUNCE,
+        passThrough: type === 'chime',
         cost,
         length: totalLen,
         pitchNorm: physLengthToPitchNorm(totalLen),
@@ -580,7 +588,7 @@ export class PhysicsWorld {
 
     for (let i = this.strokes.length - 1; i >= 0; i--) {
       const st = this.strokes[i];
-      if (st.type === 'bell') {
+      if (st.type === 'bell' || st.type === 'taiko') {
         const d = Math.hypot(x - st.x, y - st.y);
         const threshold = st.radius + hitRadius * 0.55;
         if (d <= threshold && d - st.radius < bestMargin) {
@@ -728,15 +736,15 @@ export class PhysicsWorld {
       const st = this.strokes[i];
       if (st.vibration > 0) {
         st.vibration = Math.max(0, st.vibration - subDt * 2.3);
-        if (st.type === 'bamboo') {
+        if (st.type === 'bamboo' || st.type === 'chime') {
           st.vibrationPhase = (st.vibrationPhase || 0) + subDt * 44;
         }
       }
-      if (st.type === 'bell' && st.pulse > 0) {
+      if ((st.type === 'bell' || st.type === 'taiko') && st.pulse > 0) {
         st.pulse = Math.max(0, st.pulse - subDt * 2.0);
         st.vibration = st.pulse;
       }
-      if (st.type === 'koto' && st.wave && st.waveVel) {
+      if ((st.type === 'koto' || st.type === 'biwa') && st.wave && st.waveVel) {
         const w = st.wave;
         const v = st.waveVel;
         const n = w.length;
@@ -934,7 +942,7 @@ export class PhysicsWorld {
       const st = this.strokes[i];
       if (st.type === 'wind') continue;
 
-      if (st.type === 'bell') {
+      if (st.type === 'bell' || st.type === 'taiko') {
         const dx = pearl.x - st.x;
         const dy = pearl.y - st.y;
         const dist = Math.hypot(dx, dy);
@@ -962,11 +970,12 @@ export class PhysicsWorld {
           const vt = pearl.vx * tx + pearl.vy * ty;
           const impactSpeed = Math.max(Math.abs(vn), Math.hypot(pearl.vx, pearl.vy));
 
+          const isTaiko = st.type === 'taiko';
           const onCooldown = (pearl.strokeCooldowns[st.id] || 0) > 0;
           const outVn = onCooldown
             ? Math.max(120, -vn * 0.88)
-            : Math.max(PHYS_BELL_MIN_BOUNCE, -vn * 0.92);
-          const outVt = vt * 0.88;
+            : Math.max(isTaiko ? 430 : PHYS_BELL_MIN_BOUNCE, -vn * (isTaiko ? 1.04 : 0.92));
+          const outVt = vt * (isTaiko ? 0.82 : 0.88);
 
           pearl.vx = nx * outVn + tx * outVt;
           pearl.vy = ny * outVn + ty * outVt;
@@ -976,8 +985,8 @@ export class PhysicsWorld {
             st.pulse = 1.0;
             st.vibration = 1.0;
             events.push({
-              type: 'hit_bell',
-              tool: 'bell',
+              type: isTaiko ? 'hit_taiko' : 'hit_bell',
+              tool: st.type,
               strokeId: st.id,
               x: st.x + nx * st.radius,
               y: st.y + ny * st.radius,
@@ -992,7 +1001,7 @@ export class PhysicsWorld {
         continue;
       }
 
-      // 'bamboo' or 'koto' capsule / filament collision with swept segment guard
+      // 'bamboo', 'koto', 'biwa', or pass-through 'chime' capsule / filament detection
       const segs = st._segs;
       if (!segs || segs.length === 0) continue;
       const minDist = (st.thickness || 6) + pearl.radius;
@@ -1005,7 +1014,7 @@ export class PhysicsWorld {
       let hitSegT = 0;
       let foundSweep = false;
 
-      // 1. Check swept center crossing so fast pearls never tunnel across thin koto filaments
+      // 1. Check swept center crossing so fast pearls never tunnel across thin strings
       for (let k = 0; k < segs.length; k++) {
         const s = segs[k];
         const cross = physSegmentIntersection(
@@ -1076,6 +1085,33 @@ export class PhysicsWorld {
         }
       }
 
+      // Pass-through crystalline chime curtain: rings without deflecting pearl trajectory
+      if (st.type === 'chime') {
+        if ((pearl.strokeCooldowns[st.id] || 0) <= 0) {
+          pearl.strokeCooldowns[st.id] = 0.22;
+          const arcFrac = st.length > 0
+            ? physClamp((hitSeg.startLen + hitSegT * hitSeg.len) / st.length, 0, 1)
+            : 0.5;
+          st.vibration = 1.0;
+          st.hitPoint = { x: hitCx, y: hitCy, t: arcFrac };
+          const chimePitch = physClamp(st.pitchNorm + (arcFrac - 0.5) * 0.28, 0.05, 0.98);
+          const spd = Math.hypot(pearl.vx, pearl.vy);
+          events.push({
+            type: 'hit_chime',
+            tool: 'chime',
+            strokeId: st.id,
+            x: hitCx,
+            y: hitCy,
+            vx: pearl.vx,
+            vy: pearl.vy,
+            velocity: physClamp(spd / 380, 0.35, 1.0),
+            pitchNorm: chimePitch,
+            pan: physPan(hitCx),
+          });
+        }
+        continue;
+      }
+
       // Resolve position outside capsule
       pearl.x = hitCx + hitNx * (minDist + 0.18);
       pearl.y = hitCy + hitNy * (minDist + 0.18);
@@ -1091,7 +1127,7 @@ export class PhysicsWorld {
       const onCooldown = (pearl.strokeCooldowns[st.id] || 0) > 0;
       const minBounce = onCooldown ? 55 : st.minBounce;
       const outVn = Math.max(minBounce, -vn * st.restitution);
-      const tangKeep = st.type === 'koto' ? 0.985 : 0.96;
+      const tangKeep = st.type === 'koto' || st.type === 'biwa' ? 0.985 : 0.96;
       const outVt = vt * tangKeep;
 
       pearl.vx = hitNx * outVn + tx * outVt;
@@ -1106,15 +1142,15 @@ export class PhysicsWorld {
         st.vibration = 1.0;
         st.hitPoint = { x: hitCx, y: hitCy, t: arcFrac };
 
-        if (st.type === 'koto') {
+        if (st.type === 'koto' || st.type === 'biwa') {
           const segNx = -hitSeg.ty;
           const segNy = hitSeg.tx;
           // Pluck displacement goes opposite the approach normal (string bows inward on impact)
           const sideSign = (hitNx * segNx + hitNy * segNy) >= 0 ? -1 : 1;
           this._exciteKotoWave(st, arcFrac, Math.max(impactSpeed, outVn), sideSign);
           events.push({
-            type: 'hit_koto',
-            tool: 'koto',
+            type: st.type === 'biwa' ? 'hit_biwa' : 'hit_koto',
+            tool: st.type,
             strokeId: st.id,
             x: hitCx,
             y: hitCy,

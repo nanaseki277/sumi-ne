@@ -6,7 +6,7 @@ import { SumiRenderer } from './renderer.js';
 const STORAGE_PROGRESS_KEY = 'sumi_ne_progress_v1';
 const STORAGE_THEME_KEY = 'sumi_ne_theme_v1';
 
-const TOOL_ORDER = ['bamboo', 'koto', 'wind', 'bell', 'erase'];
+const TOOL_ORDER = ['bamboo', 'koto', 'wind', 'bell', 'taiko', 'biwa', 'chime', 'erase'];
 const MIN_POINT_SPACING = 8;
 const MIN_PATH_LENGTH = 32;
 const MIN_KOTO_LENGTH = 36;
@@ -140,6 +140,9 @@ export function initSumiNeApp() {
     toolKoto: document.getElementById('tool-koto'),
     toolWind: document.getElementById('tool-wind'),
     toolBell: document.getElementById('tool-bell'),
+    toolTaiko: document.getElementById('tool-taiko'),
+    toolBiwa: document.getElementById('tool-biwa'),
+    toolChime: document.getElementById('tool-chime'),
     toolErase: document.getElementById('tool-erase'),
     btnEmit: document.getElementById('btn-emit'),
     btnPause: document.getElementById('btn-pause'),
@@ -654,10 +657,16 @@ export function initSumiNeApp() {
       audio.playBamboo(pitchNorm, 0.42, pan);
     } else if (stroke.type === 'koto') {
       audio.playKoto(pitchNorm, 0.45, pan);
+    } else if (stroke.type === 'biwa') {
+      audio.playBiwa(pitchNorm, 0.46, pan);
     } else if (stroke.type === 'wind') {
       audio.playWindSwell(pitchNorm, 0.38, pan);
+    } else if (stroke.type === 'chime') {
+      audio.playChime(pitchNorm, 0.44, pan);
     } else if (stroke.type === 'bell') {
       audio.playBell(pitchNorm, 0.44, pan);
+    } else if (stroke.type === 'taiko') {
+      audio.playTaiko(pitchNorm, 0.5, pan);
     }
   }
 
@@ -828,15 +837,16 @@ export function initSumiNeApp() {
   }
 
   function updateKotoDraft(endX, endY) {
+    const stringType = activeTool === 'biwa' ? 'biwa' : 'koto';
     const pts = [startPt, { x: endX, y: endY }];
     const spanLen = Math.hypot(endX - startPt.x, endY - startPt.y);
-    const cost = estimateStrokeCost('koto', pts);
+    const cost = estimateStrokeCost(stringType, pts);
     const valid = spanLen >= MIN_KOTO_LENGTH && canAffordCost(cost);
     const pitchNorm = audio.lengthToPitchNorm(Math.max(spanLen, MIN_KOTO_LENGTH));
     const pitchInfo = audio.getPitchGlyph(pitchNorm);
 
     draftStroke = {
-      type: 'koto',
+      type: stringType,
       points: pts,
       valid,
       cost,
@@ -847,14 +857,15 @@ export function initSumiNeApp() {
   }
 
   function updateBellDraft(radius) {
+    const padType = activeTool === 'taiko' ? 'taiko' : 'bell';
     const pts = [startPt];
-    const cost = estimateStrokeCost('bell', pts, radius);
+    const cost = estimateStrokeCost(padType, pts, radius);
     const valid = canAffordCost(cost);
     const pitchNorm = bellRadiusToPitchNorm(radius);
     const pitchInfo = audio.getPitchGlyph(pitchNorm);
 
     draftStroke = {
-      type: 'bell',
+      type: padType,
       points: pts,
       radius,
       valid,
@@ -918,27 +929,27 @@ export function initSumiNeApp() {
       return;
     }
 
-    if (activeTool === 'bamboo' || activeTool === 'wind') {
+    if (activeTool === 'bamboo' || activeTool === 'wind' || activeTool === 'chime') {
       pointerMode = 'draw_path';
       rawPathPoints = [{ x: wx, y: wy }];
       audio.startBrush(activeTool);
       const { pitchNorm } = updatePathDraft(wx, wy);
       audio.updateBrush(0.28, clamp(wx / WORLD_WIDTH, 0, 1), pitchNorm);
       if (currentMode === 'sandbox') sandboxUserEdited = true;
-    } else if (activeTool === 'koto') {
+    } else if (activeTool === 'koto' || activeTool === 'biwa') {
       pointerMode = 'draw_koto';
       startPt = { x: wx, y: wy };
       currentPt = { x: wx, y: wy };
-      audio.startBrush('koto');
+      audio.startBrush(activeTool);
       const { pitchNorm } = updateKotoDraft(wx, wy);
       audio.updateBrush(0.28, clamp(wx / WORLD_WIDTH, 0, 1), pitchNorm);
       if (currentMode === 'sandbox') sandboxUserEdited = true;
-    } else if (activeTool === 'bell') {
+    } else if (activeTool === 'bell' || activeTool === 'taiko') {
       pointerMode = 'draw_bell';
       startPt = { x: wx, y: wy };
-      bellRadius = BELL_DEFAULT_RADIUS;
+      bellRadius = activeTool === 'taiko' ? 38 : BELL_DEFAULT_RADIUS;
       bellDragged = false;
-      audio.startBrush('bell');
+      audio.startBrush(activeTool);
       const { pitchNorm } = updateBellDraft(bellRadius);
       audio.updateBrush(0.28, clamp(wx / WORLD_WIDTH, 0, 1), pitchNorm);
       if (currentMode === 'sandbox') sandboxUserEdited = true;
@@ -986,11 +997,14 @@ export function initSumiNeApp() {
       lastPointerMoveAt = now;
     } else if (pointerMode === 'draw_bell') {
       const dragDist = Math.hypot(wx - startPt.x, wy - startPt.y);
+      const maxPadR = activeTool === 'taiko' ? 64 : BELL_MAX_RADIUS;
+      const minPadR = activeTool === 'taiko' ? 26 : BELL_MIN_RADIUS;
+      const defPadR = activeTool === 'taiko' ? 38 : BELL_DEFAULT_RADIUS;
       if (dragDist > 8) {
         bellDragged = true;
-        bellRadius = Math.round(clamp(dragDist, BELL_MIN_RADIUS, BELL_MAX_RADIUS));
+        bellRadius = Math.round(clamp(dragDist, minPadR, maxPadR));
       } else if (!bellDragged) {
-        bellRadius = BELL_DEFAULT_RADIUS;
+        bellRadius = defPadR;
       }
       const { pitchNorm } = updateBellDraft(bellRadius);
       const speedNorm = clamp(dragDist / 120, 0.12, 0.75);
@@ -1039,7 +1053,8 @@ export function initSumiNeApp() {
         const endPt = { x: wx, y: wy };
         const spanLen = Math.hypot(endPt.x - startPt.x, endPt.y - startPt.y);
         if (spanLen >= MIN_KOTO_LENGTH) {
-          const created = world.addStroke({ type: 'koto', points: [startPt, endPt] });
+          const stringType = activeTool === 'biwa' ? 'biwa' : 'koto';
+          const created = world.addStroke({ type: stringType, points: [startPt, endPt] });
           if (created) {
             updateInkHud();
             playGentlePlacementCue(created);
@@ -1048,8 +1063,10 @@ export function initSumiNeApp() {
           }
         }
       } else if (mode === 'draw_bell') {
-        const radius = bellDragged ? bellRadius : BELL_DEFAULT_RADIUS;
-        const created = world.addStroke({ type: 'bell', points: [startPt], radius });
+        const padType = activeTool === 'taiko' ? 'taiko' : 'bell';
+        const defPadR = padType === 'taiko' ? 38 : BELL_DEFAULT_RADIUS;
+        const radius = bellDragged ? bellRadius : defPadR;
+        const created = world.addStroke({ type: padType, points: [startPt], radius });
         if (created) {
           updateInkHud();
           playGentlePlacementCue(created);
@@ -1380,7 +1397,7 @@ export function initSumiNeApp() {
     if (isIntroOpen()) return;
 
     if (!e.ctrlKey && !e.metaKey && !e.altKey) {
-      if (e.key >= '1' && e.key <= '5') {
+      if (e.key >= '1' && e.key <= '8') {
         const idx = Number(e.key) - 1;
         selectTool(TOOL_ORDER[idx], true);
         return;

@@ -926,6 +926,149 @@ export class SumiRenderer {
           break;
         }
 
+        case 'hit_taiko': {
+          // Deep sumi-ink & warm ember shockwave rings
+          this._pushRipple({
+            x,
+            y,
+            r0: 22,
+            r1: 98 + vel * 30,
+            lw: 3.4,
+            color: pal.inkCore,
+            alpha: 0.56,
+            life: 0,
+            maxLife: 0.68
+          });
+          this._pushRipple({
+            x,
+            y,
+            r0: 14,
+            r1: 68 + vel * 20,
+            lw: 1.8,
+            color: '#C96D2E',
+            alpha: 0.52,
+            life: -0.04,
+            maxLife: 0.56
+          });
+          const count = Math.round(12 + vel * 8);
+          for (let k = 0; k < count; k++) {
+            const ang = (k / count) * _SR.TAU + (Math.random() - 0.5) * 0.3;
+            const spd = 85 + Math.random() * 155;
+            this._pushParticle({
+              kind: 'ink_drop',
+              x: x + Math.cos(ang) * 16,
+              y: y + Math.sin(ang) * 16,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd,
+              gravity: 90,
+              drag: 0.93,
+              size: 2.8 + Math.random() * 2.6,
+              color: k % 3 === 0 ? '#D97B3A' : pal.inkCore,
+              life: 0,
+              maxLife: 0.48 + Math.random() * 0.25
+            });
+          }
+          this._pushGlyph({
+            text: _SR.pitchToKanji(ev.pitchNorm, ev.pitchGlyph),
+            x,
+            y: y - 20,
+            color: '#C96D2E',
+            life: 0,
+            maxLife: 1.15
+          });
+          break;
+        }
+
+        case 'hit_biwa': {
+          // Warm sandalwood/amber silk sparks & standing-wave ripple
+          const amber = this.theme === 'urushi' ? '#E49B5E' : '#A65628';
+          for (let k = 0; k < Math.round(8 + vel * 6); k++) {
+            const ang = Math.random() * _SR.TAU;
+            const spd = (40 + Math.random() * 125) * vel;
+            this._pushParticle({
+              kind: 'gold_leaf',
+              x,
+              y,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd - 24,
+              gravity: 85,
+              drag: 0.95,
+              size: 2.3 + Math.random() * 2.2,
+              spin: Math.random() * _SR.TAU,
+              spinVel: (Math.random() - 0.5) * 11,
+              rot: Math.random() * _SR.TAU,
+              color: k % 3 === 0 ? pal.goldBright : amber,
+              life: 0,
+              maxLife: 0.54 + Math.random() * 0.36
+            });
+          }
+          this._pushRipple({
+            x,
+            y,
+            r0: 5,
+            r1: 38 + vel * 20,
+            lw: 2.0,
+            color: amber,
+            alpha: 0.54,
+            life: 0,
+            maxLife: 0.54
+          });
+          this._pushGlyph({
+            text: _SR.pitchToKanji(ev.pitchNorm, ev.pitchGlyph),
+            x,
+            y: y - 14,
+            color: amber,
+            life: 0,
+            maxLife: 1.15
+          });
+          break;
+        }
+
+        case 'hit_chime': {
+          // Sparkling celadon-ice crystal motes & delicate expanding chime ring
+          const ice = this.theme === 'urushi' ? '#8BD2EC' : '#4C89A6';
+          this._pushRipple({
+            x,
+            y,
+            r0: 4,
+            r1: 44 + vel * 18,
+            lw: 1.6,
+            color: ice,
+            alpha: 0.58,
+            life: 0,
+            maxLife: 0.62
+          });
+          for (let k = 0; k < Math.round(7 + vel * 5); k++) {
+            const ang = Math.random() * _SR.TAU;
+            const spd = 35 + Math.random() * 95;
+            this._pushParticle({
+              kind: 'gold_leaf',
+              x,
+              y,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd - 30,
+              gravity: -18,
+              drag: 0.96,
+              size: 2.0 + Math.random() * 2.0,
+              spin: Math.random() * _SR.TAU,
+              spinVel: (Math.random() - 0.5) * 16,
+              rot: Math.random() * _SR.TAU,
+              color: k % 2 === 0 ? '#E6F7FF' : ice,
+              life: 0,
+              maxLife: 0.6 + Math.random() * 0.35
+            });
+          }
+          this._pushGlyph({
+            text: _SR.pitchToKanji(ev.pitchNorm, ev.pitchGlyph),
+            x,
+            y: y - 14,
+            color: ice,
+            life: 0,
+            maxLife: 1.15
+          });
+          break;
+        }
+
         case 'hit_lantern':
         case 'lantern_lit': {
           const isLit = ev.type === 'lantern_lit';
@@ -1605,11 +1748,14 @@ export class SumiRenderer {
   }
 
   _drawStrokes(ctx, pal, strokes, t) {
-    // Draw wind washes underneath solid bamboo, koto strings, and hanko bells
+    // Draw wind washes and ethereal pass-through chime arcs underneath solid instruments
     for (let i = 0; i < strokes.length; i++) {
       const s = strokes[i];
-      if (s && s.type === 'wind') {
+      if (!s) continue;
+      if (s.type === 'wind') {
         this._drawWindStroke(ctx, pal, s, t, false);
+      } else if (s.type === 'chime') {
+        this._drawChimeStroke(ctx, pal, s, t, false);
       }
     }
     for (let i = 0; i < strokes.length; i++) {
@@ -1619,10 +1765,237 @@ export class SumiRenderer {
         this._drawBambooStroke(ctx, pal, s, t, false);
       } else if (s.type === 'koto') {
         this._drawKotoStroke(ctx, pal, s, t, false);
+      } else if (s.type === 'biwa') {
+        this._drawBiwaStroke(ctx, pal, s, t, false);
       } else if (s.type === 'bell') {
         this._drawBellStroke(ctx, pal, s, t, false);
+      } else if (s.type === 'taiko') {
+        this._drawTaikoStroke(ctx, pal, s, t, false);
       }
     }
+  }
+
+  _drawTaikoStroke(ctx, pal, stroke, t, isGhost, ghostTintColor = null) {
+    const pt = Array.isArray(stroke.points) && stroke.points[0] ? stroke.points[0] : stroke;
+    if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) return;
+    const x = pt.x;
+    const y = pt.y;
+    const baseR = Number.isFinite(stroke.radius) ? stroke.radius : 38;
+    const pulse = isGhost ? 0 : _SR.clamp(Number(stroke.pulse) || 0, 0, 1.2);
+    const r = baseR * (1 + pulse * 0.08);
+    const isUrushi = this.theme === 'urushi';
+    const rimColor = ghostTintColor || (isUrushi ? '#8A4B26' : '#3B2316');
+    const skinLight = isUrushi ? '#3D342B' : '#F3E7D0';
+    const skinEdge = isUrushi ? '#26201B' : '#D9C3A0';
+    const accent = ghostTintColor || '#C96D2E';
+
+    ctx.save();
+    ctx.translate(x, y);
+    if (isGhost) ctx.globalAlpha = 0.62;
+
+    // Expanding drum resonance aura on strike
+    if (pulse > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = pulse * 0.45;
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + (1 - pulse) * 28, 0, _SR.TAU);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Soft drop shadow
+    ctx.fillStyle = isUrushi ? 'rgba(0,0,0,0.42)' : 'rgba(30,22,14,0.16)';
+    ctx.beginPath();
+    ctx.arc(2, 4, r + 4, 0, _SR.TAU);
+    ctx.fill();
+
+    // Keyaki wooden barrel rim
+    ctx.fillStyle = rimColor;
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 3.5, 0, _SR.TAU);
+    ctx.fill();
+
+    // Stretched drumhead skin radial gradient
+    const grad = ctx.createRadialGradient(-r * 0.2, -r * 0.22, r * 0.1, 0, 0, r);
+    grad.addColorStop(0, skinLight);
+    grad.addColorStop(1, skinEdge);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, r - 2.5, 0, _SR.TAU);
+    ctx.fill();
+
+    // Brass drum-head tacks (byou) around perimeter
+    const tackCount = 12;
+    ctx.fillStyle = pal.goldPrimary;
+    for (let i = 0; i < tackCount; i++) {
+      const a = (i / tackCount) * _SR.TAU;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * (r + 0.5), Math.sin(a) * (r + 0.5), 1.6, 0, _SR.TAU);
+      ctx.fill();
+    }
+
+    // Inner painted concentric ring & subtle Mitsudomoe-inspired triple swirl
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 1.4;
+    ctx.globalAlpha = isGhost ? 0.55 : 0.72;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.62, 0, _SR.TAU);
+    ctx.stroke();
+
+    ctx.fillStyle = isUrushi ? pal.goldBright : '#2A1D16';
+    ctx.globalAlpha = isGhost ? 0.5 : 0.78;
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * _SR.TAU + t * 0.18;
+      const cx = Math.cos(a) * (r * 0.24);
+      const cy = Math.sin(a) * (r * 0.24);
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 0.14, 0, _SR.TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  _drawBiwaStroke(ctx, pal, stroke, t, isGhost, ghostTintColor = null) {
+    const pts = stroke.points;
+    if (!Array.isArray(pts) || pts.length < 2) return;
+    const p0 = pts[0];
+    const p1 = pts[pts.length - 1];
+    const dx = p1.x - p0.x;
+    const dy = p1.y - p0.y;
+    const len = Math.hypot(dx, dy);
+    if (len < 4) return;
+    const nx = -dy / len;
+    const ny = dx / len;
+
+    const isUrushi = this.theme === 'urushi';
+    const woodMain = ghostTintColor || (isUrushi ? '#DF9254' : '#9C4D22');
+    const woodGlow = ghostTintColor || (isUrushi ? '#F2BE8A' : '#C9783E');
+    const wave = stroke.wave;
+    const nodeCount = wave && wave.length >= 4 ? wave.length : 20;
+
+    ctx.save();
+    if (isGhost) ctx.globalAlpha = 0.6;
+
+    // Warm resonant glow when plucked
+    const vib = isGhost ? 0 : _SR.clamp(Number(stroke.vibration) || 0, 0, 1.5);
+    if (vib > 0.02) {
+      ctx.save();
+      ctx.strokeStyle = woodGlow;
+      ctx.lineWidth = 7 + vib * 6;
+      ctx.globalAlpha = vib * 0.26;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (let i = 0; i < nodeCount; i++) {
+        const u = i / (nodeCount - 1);
+        const disp = wave ? wave[i] * 1.15 : 0;
+        const px = p0.x + dx * u + nx * disp;
+        const py = p0.y + dy * u + ny * disp;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Subtle ivory fret (ji) notches along the resting axis
+    const fretCount = Math.max(2, Math.min(5, Math.floor(len / 58)));
+    ctx.strokeStyle = isUrushi ? 'rgba(244, 232, 210, 0.45)' : 'rgba(120, 74, 42, 0.35)';
+    ctx.lineWidth = 1.3;
+    for (let f = 1; f <= fretCount; f++) {
+      const u = f / (fretCount + 1);
+      const fx = p0.x + dx * u;
+      const fy = p0.y + dy * u;
+      ctx.beginPath();
+      ctx.moveTo(fx - nx * 4.5, fy - ny * 4.5);
+      ctx.lineTo(fx + nx * 4.5, fy + ny * 4.5);
+      ctx.stroke();
+    }
+
+    // Main double-braided silk biwa string
+    ctx.strokeStyle = woodMain;
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    for (let i = 0; i < nodeCount; i++) {
+      const u = i / (nodeCount - 1);
+      const disp = wave && !isGhost ? wave[i] : 0;
+      const px = p0.x + dx * u + nx * disp;
+      const py = p0.y + dy * u + ny * disp;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+
+    // Inner specular highlight filament
+    ctx.strokeStyle = woodGlow;
+    ctx.lineWidth = 1.1;
+    ctx.globalAlpha = isGhost ? 0.45 : 0.72;
+    ctx.stroke();
+
+    // Carved sandalwood & ivory end bridge pins
+    ctx.globalAlpha = isGhost ? 0.65 : 1;
+    for (const end of [p0, p1]) {
+      ctx.fillStyle = isUrushi ? '#3A2418' : '#4A2816';
+      ctx.strokeStyle = woodGlow;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(end.x, end.y, 5.2, 0, _SR.TAU);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  _drawChimeStroke(ctx, pal, stroke, t, isGhost, ghostTintColor = null) {
+    const pts = stroke.points;
+    if (!Array.isArray(pts) || pts.length < 2) return;
+    const isUrushi = this.theme === 'urushi';
+    const iceMain = ghostTintColor || (isUrushi ? '#8BD2EC' : '#4A89A8');
+    const iceBright = ghostTintColor || (isUrushi ? '#E6F8FF' : '#B5DFEE');
+    const vib = isGhost ? 0 : _SR.clamp(Number(stroke.vibration) || 0, 0, 1.5);
+
+    ctx.save();
+    if (isGhost) ctx.globalAlpha = 0.58;
+
+    // Translucent porcelain mist halo
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = iceMain;
+    ctx.lineWidth = 10 + vib * 8;
+    ctx.globalAlpha = (isGhost ? 0.14 : 0.18) + vib * 0.22;
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.stroke();
+
+    // Delicate silver-celadon dotted chime thread
+    ctx.strokeStyle = iceMain;
+    ctx.lineWidth = 2.0;
+    ctx.globalAlpha = isGhost ? 0.62 : 0.78 + vib * 0.22;
+    ctx.setLineDash([4, 6]);
+    ctx.lineDashOffset = -t * 14;
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Small glowing glass/jade chime beads spaced along the curve
+    const samples = _SR.samplePolyline(pts, 34);
+    for (let i = 0; i < samples.length; i++) {
+      const sp = samples[i];
+      const shimmer = 0.65 + 0.35 * Math.sin(t * 3.4 + i * 1.15);
+      const beadR = 3.2 + vib * 2.4 * shimmer;
+      ctx.fillStyle = i % 2 === 0 ? iceBright : iceMain;
+      ctx.globalAlpha = (isGhost ? 0.55 : 0.85) * shimmer;
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, beadR, 0, _SR.TAU);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   _drawBambooStroke(ctx, pal, stroke, t, isGhost, ghostTintColor = null) {
@@ -2877,13 +3250,26 @@ export class SumiRenderer {
           true,
           tint
         );
+      } else if (draft.type === 'taiko') {
+        this._drawTaikoStroke(
+          ctx,
+          pal,
+          { points: draft.points, radius: draft.radius || 38, pulse: 0 },
+          clock,
+          true,
+          tint
+        );
       } else if (draft.points.length >= 2) {
         if (draft.type === 'bamboo') {
           this._drawBambooStroke(ctx, pal, draft, clock, true, tint);
         } else if (draft.type === 'koto') {
           this._drawKotoStroke(ctx, pal, draft, clock, true, tint);
+        } else if (draft.type === 'biwa') {
+          this._drawBiwaStroke(ctx, pal, draft, clock, true, tint);
         } else if (draft.type === 'wind') {
           this._drawWindStroke(ctx, pal, draft, clock, true, tint);
+        } else if (draft.type === 'chime') {
+          this._drawChimeStroke(ctx, pal, draft, clock, true, tint);
         }
       }
 

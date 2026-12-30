@@ -2090,15 +2090,15 @@ input[type="range"]::-moz-range-thumb {
 
   .tool-group {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 4px;
   }
 
   .tool-btn {
     flex-direction: column;
     justify-content: center;
-    gap: 3px;
-    padding: 6px 4px;
+    gap: 2px;
+    padding: 5px 3px;
   }
 
   .tool-btn .key-hint {
@@ -2329,9 +2329,29 @@ input[type="range"]::-moz-range-thumb {
   border-color: var(--border-strong);
 }
 
+@media (max-width: 1360px) and (min-width: 821px) {
+  #tool-dock {
+    gap: 5px;
+    padding: 6px 8px;
+  }
+
+  .tool-btn {
+    padding: 6px 8px;
+    gap: 5px;
+  }
+
+  .tool-btn .tool-en {
+    display: none;
+  }
+
+  .dock-action-btn {
+    padding: 0 8px;
+  }
+}
+
 @media (max-width: 820px) {
   .tutorial-coach {
-    bottom: calc(114px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(166px + env(safe-area-inset-bottom, 0px));
     max-width: calc(100vw - 24px);
     padding: 8px 12px;
     gap: 10px;
@@ -2344,7 +2364,7 @@ input[type="range"]::-moz-range-thumb {
 
 @media (max-width: 580px) {
   .tutorial-coach {
-    bottom: calc(122px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(172px + env(safe-area-inset-bottom, 0px));
     max-width: calc(100vw - 16px);
     padding: 7px 10px;
     gap: 8px;
@@ -2554,7 +2574,51 @@ input[type="range"]::-moz-range-thumb {
         <span class="key-hint" aria-hidden="true">4</span>
       </button>
 
-      <button type="button" id="tool-erase" class="tool-btn" data-tool="erase" title="拭墨 · Wash &amp; Erase Stroke (5 or Right-Click)" aria-pressed="false">
+      <button type="button" id="tool-taiko" class="tool-btn" data-tool="taiko" title="雷鼓 · Odaiko War Drum Bumper (5)" aria-pressed="false">
+        <svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="8.5"></circle>
+          <circle cx="12" cy="12" r="4.8" stroke-dasharray="3 2"></circle>
+          <circle cx="12" cy="9.5" r="1.2" fill="currentColor"></circle>
+          <circle cx="14.2" cy="13.4" r="1.2" fill="currentColor"></circle>
+          <circle cx="9.8" cy="13.4" r="1.2" fill="currentColor"></circle>
+        </svg>
+        <span class="tool-label-stack">
+          <span class="tool-kanji">雷鼓</span>
+          <span class="tool-en">· Taiko</span>
+        </span>
+        <span class="key-hint" aria-hidden="true">5</span>
+      </button>
+
+      <button type="button" id="tool-biwa" class="tool-btn" data-tool="biwa" title="琵琶 · Warm Sawari Lute String (6)" aria-pressed="false">
+        <svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 19L19 5"></path>
+          <path d="M8.5 12.5l3 3"></path>
+          <path d="M12.5 8.5l3 3"></path>
+          <circle cx="5" cy="19" r="2"></circle>
+          <circle cx="19" cy="5" r="2"></circle>
+        </svg>
+        <span class="tool-label-stack">
+          <span class="tool-kanji">琵琶</span>
+          <span class="tool-en">· Biwa</span>
+        </span>
+        <span class="key-hint" aria-hidden="true">6</span>
+      </button>
+
+      <button type="button" id="tool-chime" class="tool-btn" data-tool="chime" title="冰磬 · Pass-Through Crystal Chime Curtain (7)" aria-pressed="false">
+        <svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 16c4-8 12-8 16 0" stroke-dasharray="2.5 2.5"></path>
+          <circle cx="7.5" cy="11.5" r="1.6" fill="currentColor"></circle>
+          <circle cx="12" cy="9.8" r="1.8" fill="currentColor"></circle>
+          <circle cx="16.5" cy="11.5" r="1.6" fill="currentColor"></circle>
+        </svg>
+        <span class="tool-label-stack">
+          <span class="tool-kanji">冰磬</span>
+          <span class="tool-en">· Chime</span>
+        </span>
+        <span class="key-hint" aria-hidden="true">7</span>
+      </button>
+
+      <button type="button" id="tool-erase" class="tool-btn" data-tool="erase" title="拭墨 · Wash &amp; Erase Stroke (8 or Right-Click)" aria-pressed="false">
         <svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M18 7l-8.5 8.5a2.1 2.1 0 0 1-3 0l-2-2a2.1 2.1 0 0 1 0-3L13 2l5 5z"></path>
           <path d="M4 20h16"></path>
@@ -2563,7 +2627,7 @@ input[type="range"]::-moz-range-thumb {
           <span class="tool-kanji">拭墨</span>
           <span class="tool-en">· Erase</span>
         </span>
-        <span class="key-hint" aria-hidden="true">5</span>
+        <span class="key-hint" aria-hidden="true">8</span>
       </button>
     </div>
 
@@ -3054,7 +3118,7 @@ const LEVELS = [
     scale: 'miyakobushi',
     inkBudget: 680,
     starThresholds: [680, 520, 390],
-    allowedTools: ['bamboo', 'koto', 'wind', 'bell'],
+    allowedTools: ['bamboo', 'koto', 'wind', 'bell', 'biwa'],
     emitters: [
       {
         id: 'c5_em1',
@@ -3128,7 +3192,7 @@ const LEVELS = [
     scale: 'wholetone',
     inkBudget: 640,
     starThresholds: [640, 490, 360],
-    allowedTools: ['bamboo', 'koto', 'wind', 'bell'],
+    allowedTools: ['bamboo', 'koto', 'wind', 'bell', 'taiko', 'biwa'],
     emitters: [
       {
         id: 'c6_em1',
@@ -3196,7 +3260,7 @@ const LEVELS = [
     scale: 'ryukyu',
     inkBudget: 860,
     starThresholds: [860, 680, 540],
-    allowedTools: ['bamboo', 'koto', 'wind', 'bell'],
+    allowedTools: ['bamboo', 'koto', 'wind', 'bell', 'taiko', 'biwa', 'chime'],
     emitters: [
       {
         id: 'c7_em1',
@@ -3286,7 +3350,7 @@ const LEVELS = [
     scale: 'lydian',
     inkBudget: 920,
     starThresholds: [920, 740, 580],
-    allowedTools: ['bamboo', 'koto', 'wind', 'bell'],
+    allowedTools: ['bamboo', 'koto', 'wind', 'bell', 'taiko', 'biwa', 'chime'],
     emitters: [
       {
         id: 'c8_em1',
@@ -5324,6 +5388,249 @@ class SumiAudioEngine {
   // ============================================================================
 
   /**
+   * Deep Japanese Odaiko war-drum: rapid pitch-dropping membrane thump + taut hide snap + keyaki barrel resonance.
+   */
+  playTaiko(pitchNorm, velocity = 0.9, pan = 0) {
+    if (!this._canScheduleAudio()) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const vel = clamp(Number.isFinite(velocity) ? velocity : 0.9, 0.08, 1);
+    const pNorm = clamp(Number.isFinite(pitchNorm) ? pitchNorm : 0.5, 0, 1);
+    const panVal = clamp(Number.isFinite(pan) ? pan : 0, -1, 1);
+
+    // Map pitchNorm to deep taiko fundamental (54 Hz .. 108 Hz)
+    const baseFreq = clamp(54 + pNorm * 54, 48, 120);
+    const panner = this._createPanner(ctx, panVal * 0.7);
+    panner.connect(this.instrumentBus);
+
+    const revSend = ctx.createGain();
+    revSend.gain.setValueAtTime(0.32, now);
+    panner.connect(revSend);
+    revSend.connect(this.reverbSend);
+
+    // 1. Primary drumhead membrane with characteristic pitch drop
+    const bodyOsc = ctx.createOscillator();
+    bodyOsc.type = 'sine';
+    bodyOsc.frequency.setValueAtTime(baseFreq * 2.15, now);
+    bodyOsc.frequency.exponentialRampToValueAtTime(baseFreq * 1.12, now + 0.055);
+    bodyOsc.frequency.exponentialRampToValueAtTime(baseFreq * 0.92, now + 0.55);
+
+    const bodyGain = ctx.createGain();
+    bodyGain.gain.setValueAtTime(0.0001, now);
+    bodyGain.gain.linearRampToValueAtTime(0.46 * vel, now + 0.006);
+    bodyGain.gain.exponentialRampToValueAtTime(0.14 * vel, now + 0.18);
+    bodyGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.72);
+
+    bodyOsc.connect(bodyGain);
+    bodyGain.connect(panner);
+    bodyOsc.start(now);
+    bodyOsc.stop(now + 0.75);
+
+    // 2. Wooden barrel overtone (1.58x membrane mode)
+    const rimOsc = ctx.createOscillator();
+    rimOsc.type = 'triangle';
+    rimOsc.frequency.setValueAtTime(baseFreq * 1.62, now);
+    rimOsc.frequency.exponentialRampToValueAtTime(baseFreq * 1.48, now + 0.24);
+
+    const rimFilter = ctx.createBiquadFilter();
+    rimFilter.type = 'lowpass';
+    rimFilter.frequency.setValueAtTime(680 + vel * 520, now);
+
+    const rimGain = ctx.createGain();
+    rimGain.gain.setValueAtTime(0.0001, now);
+    rimGain.gain.linearRampToValueAtTime(0.18 * vel, now + 0.004);
+    rimGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+
+    rimOsc.connect(rimFilter);
+    rimFilter.connect(rimGain);
+    rimGain.connect(panner);
+    rimOsc.start(now);
+    rimOsc.stop(now + 0.3);
+
+    // 3. Bachi wooden mallet hide-snap transient
+    const snapSrc = ctx.createBufferSource();
+    snapSrc.buffer = this._whiteNoiseBuffer;
+    const snapFilter = ctx.createBiquadFilter();
+    snapFilter.type = 'bandpass';
+    snapFilter.frequency.setValueAtTime(820 + pNorm * 620, now);
+    snapFilter.Q.setValueAtTime(1.4, now);
+
+    const snapGain = ctx.createGain();
+    snapGain.gain.setValueAtTime(0.0001, now);
+    snapGain.gain.linearRampToValueAtTime(0.26 * vel, now + 0.003);
+    snapGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.048);
+
+    snapSrc.connect(snapFilter);
+    snapFilter.connect(snapGain);
+    snapGain.connect(panner);
+    snapSrc.start(now, Math.random() * 0.5);
+    snapSrc.stop(now + 0.06);
+
+    bodyOsc.onended = () => {
+      for (const n of [bodyOsc, bodyGain, rimOsc, rimFilter, rimGain, snapSrc, snapFilter, snapGain, panner, revSend]) {
+        try { n.disconnect(); } catch (_) {}
+      }
+    };
+  }
+
+  /**
+   * Traditional Japanese Biwa lute with warm lower-register plucked string and expressive "sawari" bridge buzz.
+   */
+  playBiwa(pitchNorm, velocity = 0.85, pan = 0) {
+    if (!this._canScheduleAudio()) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const vel = clamp(Number.isFinite(velocity) ? velocity : 0.85, 0.08, 1);
+    const pNorm = clamp(Number.isFinite(pitchNorm) ? pitchNorm : 0.5, 0, 1);
+    const panVal = clamp(Number.isFinite(pan) ? pan : 0, -1, 1);
+
+    const { freq } = this.getPitchGlyph(pNorm);
+    // Warm lower lute register (one octave down, clamped to rich bass-baritone range)
+    const luteFreq = clamp(freq * 0.5, 92, 520);
+
+    const panner = this._createPanner(ctx, panVal);
+    panner.connect(this.instrumentBus);
+
+    const revSend = ctx.createGain();
+    revSend.gain.setValueAtTime(0.30, now);
+    panner.connect(revSend);
+    revSend.connect(this.reverbSend);
+
+    // 1. Plucked sawtooth + triangle blend with subtle bachi pitch-bend grace
+    const mainOsc = ctx.createOscillator();
+    mainOsc.type = 'sawtooth';
+    mainOsc.frequency.setValueAtTime(luteFreq * 1.035, now);
+    mainOsc.frequency.exponentialRampToValueAtTime(luteFreq, now + 0.042);
+
+    // 2. Signature "sawari" buzzing overtone (slightly detuned 2nd + 3rd harmonic formant)
+    const sawariOsc = ctx.createOscillator();
+    sawariOsc.type = 'sawtooth';
+    sawariOsc.frequency.setValueAtTime(luteFreq * 2.008, now);
+    sawariOsc.frequency.exponentialRampToValueAtTime(luteFreq * 1.996, now + 0.35);
+
+    const bodyFilter = ctx.createBiquadFilter();
+    bodyFilter.type = 'bandpass';
+    bodyFilter.frequency.setValueAtTime(clamp(luteFreq * 3.1, 340, 2200), now);
+    bodyFilter.frequency.exponentialRampToValueAtTime(clamp(luteFreq * 1.65, 220, 1100), now + 0.65);
+    bodyFilter.Q.setValueAtTime(1.8, now);
+
+    const warmthFilter = ctx.createBiquadFilter();
+    warmthFilter.type = 'lowpass';
+    warmthFilter.frequency.setValueAtTime(clamp(1900 + vel * 1400, 900, 3600), now);
+    warmthFilter.frequency.exponentialRampToValueAtTime(520, now + 1.15);
+
+    const mainGain = ctx.createGain();
+    mainGain.gain.setValueAtTime(0.0001, now);
+    mainGain.gain.linearRampToValueAtTime(0.24 * vel, now + 0.005);
+    mainGain.gain.exponentialRampToValueAtTime(0.09 * vel, now + 0.24);
+    mainGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.35);
+
+    const sawariGain = ctx.createGain();
+    sawariGain.gain.setValueAtTime(0.0001, now);
+    sawariGain.gain.linearRampToValueAtTime(0.09 * vel, now + 0.018);
+    sawariGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.58);
+
+    // 3. Ivory plectrum (bachi) wooden attack click
+    const clickSrc = ctx.createBufferSource();
+    clickSrc.buffer = this._pinkNoiseBuffer;
+    const clickFilter = ctx.createBiquadFilter();
+    clickFilter.type = 'bandpass';
+    clickFilter.frequency.setValueAtTime(1450, now);
+    clickFilter.Q.setValueAtTime(2.4, now);
+    const clickGain = ctx.createGain();
+    clickGain.gain.setValueAtTime(0.0001, now);
+    clickGain.gain.linearRampToValueAtTime(0.14 * vel, now + 0.002);
+    clickGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.025);
+
+    mainOsc.connect(warmthFilter);
+    warmthFilter.connect(mainGain);
+    mainGain.connect(panner);
+
+    sawariOsc.connect(bodyFilter);
+    bodyFilter.connect(sawariGain);
+    sawariGain.connect(panner);
+
+    clickSrc.connect(clickFilter);
+    clickFilter.connect(clickGain);
+    clickGain.connect(panner);
+
+    mainOsc.start(now);
+    sawariOsc.start(now);
+    clickSrc.start(now, Math.random() * 0.5);
+
+    mainOsc.stop(now + 1.4);
+    sawariOsc.stop(now + 0.62);
+    clickSrc.stop(now + 0.035);
+
+    mainOsc.onended = () => {
+      for (const n of [mainOsc, sawariOsc, bodyFilter, warmthFilter, mainGain, sawariGain, clickSrc, clickFilter, clickGain, panner, revSend]) {
+        try { n.disconnect(); } catch (_) {}
+      }
+    };
+  }
+
+  /**
+   * Sparkling Japanese Edo-Furin glass wind-chime / jade qing (玉磬) pass-through bell.
+   */
+  playChime(pitchNorm, velocity = 0.8, pan = 0) {
+    if (!this._canScheduleAudio()) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const vel = clamp(Number.isFinite(velocity) ? velocity : 0.8, 0.08, 1);
+    const pNorm = clamp(Number.isFinite(pitchNorm) ? pitchNorm : 0.6, 0, 1);
+    const panVal = clamp(Number.isFinite(pan) ? pan : 0, -1, 1);
+
+    const { freq } = this.getPitchGlyph(pNorm);
+    // Shimmering crystalline upper octave (520 Hz .. 2800 Hz)
+    const chimeFreq = clamp(freq * 2, 520, 2600);
+
+    const panner = this._createPanner(ctx, panVal);
+    panner.connect(this.instrumentBus);
+
+    const revSend = ctx.createGain();
+    revSend.gain.setValueAtTime(0.55, now);
+    panner.connect(revSend);
+    revSend.connect(this.reverbSend);
+
+    const partials = [
+      { ratio: 1.0, amp: 0.16, dur: 1.65 },
+      { ratio: 2.756, amp: 0.065, dur: 0.88 },
+      { ratio: 5.404, amp: 0.025, dur: 0.42 },
+    ];
+
+    const nodes = [panner, revSend];
+    let longestOsc = null;
+
+    for (let i = 0; i < partials.length; i++) {
+      const p = partials[i];
+      const f = clamp(chimeFreq * p.ratio, 260, 11500);
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, now);
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(p.amp * vel, now + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + p.dur);
+
+      osc.connect(g);
+      g.connect(panner);
+      osc.start(now);
+      osc.stop(now + p.dur + 0.03);
+      nodes.push(osc, g);
+      if (i === 0) longestOsc = osc;
+    }
+
+    if (longestOsc) {
+      longestOsc.onended = () => {
+        for (const n of nodes) {
+          try { n.disconnect(); } catch (_) {}
+        }
+      };
+    }
+  }
+
+  /**
    * Routes physics engine collision/environment events to physical-modeling voices.
    */
   handlePhysicsEvent(ev) {
@@ -5350,6 +5657,15 @@ class SumiAudioEngine {
         break;
       case 'hit_bell':
         this.playBell(pitchNorm, velocity, pan);
+        break;
+      case 'hit_taiko':
+        this.playTaiko(pitchNorm, velocity, pan);
+        break;
+      case 'hit_biwa':
+        this.playBiwa(pitchNorm, velocity, pan);
+        break;
+      case 'hit_chime':
+        this.playChime(pitchNorm, velocity, pan);
         break;
       case 'hit_lantern':
         this.playLanternHit(harmonicIndex, progress, pan);
@@ -5396,19 +5712,25 @@ class SumiAudioEngine {
 
     const frictionFilter = ctx.createBiquadFilter();
     frictionFilter.type = 'bandpass';
-    const baseCutoff = tool === 'wind' ? 1050 : tool === 'koto' ? 1650 : 920;
+    const baseCutoff =
+      tool === 'chime' ? 2400 :
+      tool === 'koto' ? 1650 :
+      tool === 'wind' ? 1050 :
+      tool === 'biwa' ? 780 :
+      tool === 'taiko' ? 380 :
+      920;
     frictionFilter.frequency.setValueAtTime(baseCutoff, now);
-    frictionFilter.Q.setValueAtTime(tool === 'koto' ? 2.6 : tool === 'wind' ? 1.8 : 1.05, now);
+    frictionFilter.Q.setValueAtTime(tool === 'koto' || tool === 'chime' ? 2.6 : tool === 'wind' ? 1.8 : 1.05, now);
 
     // Subtle crisp paper-tooth shimmer layer so the brush reads clearly even on laptop/phone speakers
     const bristleFilter = ctx.createBiquadFilter();
     bristleFilter.type = 'highshelf';
     bristleFilter.frequency.setValueAtTime(2200, now);
-    bristleFilter.gain.setValueAtTime(tool === 'wind' ? 5.5 : 4.0, now);
+    bristleFilter.gain.setValueAtTime(tool === 'wind' || tool === 'chime' ? 5.5 : 4.0, now);
 
     const paperBody = ctx.createBiquadFilter();
     paperBody.type = 'lowpass';
-    paperBody.frequency.setValueAtTime(tool === 'wind' ? 4200 : 3600, now);
+    paperBody.frequency.setValueAtTime(tool === 'taiko' ? 1800 : tool === 'wind' || tool === 'chime' ? 4600 : 3600, now);
 
     const frictionGain = ctx.createGain();
     frictionGain.gain.setValueAtTime(0.0001, now);
@@ -5423,20 +5745,23 @@ class SumiAudioEngine {
     panner.connect(this.instrumentBus);
 
     const revSend = ctx.createGain();
-    revSend.gain.setValueAtTime(tool === 'koto' || tool === 'wind' ? 0.32 : 0.16, now);
+    revSend.gain.setValueAtTime(tool === 'koto' || tool === 'wind' || tool === 'chime' ? 0.34 : 0.16, now);
     panner.connect(revSend);
     revSend.connect(this.reverbSend);
 
     noiseSrc.start(now, Math.random() * 1.5);
 
-    // Tool-specific tonal filament / breath / bronze resonance while drawing
+    // Tool-specific tonal filament / breath / bronze / drum resonance while drawing
     const tensionOsc = ctx.createOscillator();
-    tensionOsc.type = tool === 'koto' ? 'triangle' : tool === 'bell' ? 'sine' : 'sine';
-    tensionOsc.frequency.setValueAtTime(293.66, now);
+    tensionOsc.type = tool === 'koto' ? 'triangle' : tool === 'biwa' ? 'sawtooth' : 'sine';
+    tensionOsc.frequency.setValueAtTime(tool === 'taiko' ? 88 : 293.66, now);
 
     const tensionFilter = ctx.createBiquadFilter();
     tensionFilter.type = 'lowpass';
-    tensionFilter.frequency.setValueAtTime(tool === 'koto' ? 1800 : 1100, now);
+    tensionFilter.frequency.setValueAtTime(
+      tool === 'chime' ? 3200 : tool === 'koto' ? 1800 : tool === 'biwa' ? 920 : tool === 'taiko' ? 320 : 1100,
+      now
+    );
 
     const tensionGain = ctx.createGain();
     tensionGain.gain.setValueAtTime(0.0001, now);
@@ -5477,24 +5802,36 @@ class SumiAudioEngine {
     const isKoto = tool === 'koto';
     const isWind = tool === 'wind';
     const isBell = tool === 'bell';
+    const isTaiko = tool === 'taiko';
+    const isBiwa = tool === 'biwa';
+    const isChime = tool === 'chime';
 
-    osc.type = isKoto ? 'triangle' : 'sine';
-    // Gentle octave-up crystalline harmonic for koto/wind, warm fundamental for bamboo/bell
-    const targetFreq = clamp(isKoto || isWind ? freq * 2 : freq, 140, 3200);
+    osc.type = isKoto ? 'triangle' : isBiwa ? 'sawtooth' : 'sine';
+    const targetFreq = isChime
+      ? clamp(freq * 2.5, 480, 4200)
+      : isTaiko
+        ? clamp(58 + (freq / 1200) * 60, 52, 140)
+        : isBiwa
+          ? clamp(freq * 0.5, 95, 580)
+          : clamp(isKoto || isWind ? freq * 2 : freq, 140, 3200);
     osc.frequency.setValueAtTime(targetFreq, now);
     if (isWind) {
       osc.frequency.exponentialRampToValueAtTime(clamp(targetFreq * 1.03, 140, 3400), now + 0.14);
+    } else if (isTaiko) {
+      osc.frequency.exponentialRampToValueAtTime(clamp(targetFreq * 0.78, 44, 120), now + 0.14);
     }
 
-    const peak = (isKoto ? 0.085 : isBell ? 0.095 : isWind ? 0.065 : 0.075) * (0.65 + speed * 0.45);
-    const decay = isBell ? 0.28 : isKoto ? 0.20 : isWind ? 0.22 : 0.13;
+    const peak =
+      (isChime ? 0.08 : isTaiko ? 0.14 : isBiwa ? 0.065 : isKoto ? 0.085 : isBell ? 0.095 : isWind ? 0.065 : 0.075) *
+      (0.65 + speed * 0.45);
+    const decay = isChime ? 0.34 : isBell ? 0.28 : isKoto || isBiwa ? 0.20 : isWind ? 0.22 : isTaiko ? 0.18 : 0.13;
 
     gain.gain.setValueAtTime(0.0001, now);
     gain.gain.linearRampToValueAtTime(peak, now + 0.008);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + decay);
 
     const revSend = ctx.createGain();
-    revSend.gain.setValueAtTime(isWind || isBell ? 0.42 : 0.28, now);
+    revSend.gain.setValueAtTime(isChime || isWind || isBell ? 0.45 : 0.26, now);
 
     osc.connect(gain);
     gain.connect(panner);
@@ -5535,12 +5872,18 @@ class SumiAudioEngine {
     if (b.tool === 'koto') {
       cutoff = 1150 + speed * 2400 + pNorm * 650;
       targetGain = 0.045 + Math.pow(speed, 0.65) * 0.16;
+    } else if (b.tool === 'biwa') {
+      cutoff = 680 + speed * 1700 + pNorm * 420;
+      targetGain = 0.05 + Math.pow(speed, 0.66) * 0.18;
+    } else if (b.tool === 'chime') {
+      cutoff = 1650 + speed * 2600 + pNorm * 900;
+      targetGain = 0.045 + Math.pow(speed, 0.64) * 0.17;
     } else if (b.tool === 'wind') {
       cutoff = 760 + speed * 2800 + pNorm * 480;
       targetGain = 0.065 + Math.pow(speed, 0.62) * 0.28;
-    } else if (b.tool === 'bell') {
-      cutoff = 520 + speed * 1650 + pNorm * 320;
-      targetGain = 0.04 + Math.pow(speed, 0.68) * 0.16;
+    } else if (b.tool === 'bell' || b.tool === 'taiko') {
+      cutoff = (b.tool === 'taiko' ? 320 : 520) + speed * 1450 + pNorm * 300;
+      targetGain = 0.045 + Math.pow(speed, 0.68) * 0.18;
     } else {
       // 'bamboo' / 'erase': clearly audible horsehair-on-washi bristle friction
       cutoff = 620 + speed * 2450 + pNorm * 420;
@@ -5562,11 +5905,25 @@ class SumiAudioEngine {
     const { noteName, freq } = this.getPitchGlyph(pNorm);
 
     if (b.tensionOsc && b.tensionGain) {
+      const oscFreq =
+        b.tool === 'taiko'
+          ? clamp(54 + pNorm * 54, 48, 120)
+          : b.tool === 'biwa'
+            ? clamp(freq * 0.5, 92, 520)
+            : b.tool === 'chime'
+              ? clamp(freq * 2, 520, 2600)
+              : freq;
       b.tensionOsc.frequency.cancelScheduledValues(now);
-      b.tensionOsc.frequency.setTargetAtTime(freq, now, 0.025);
+      b.tensionOsc.frequency.setTargetAtTime(oscFreq, now, 0.025);
 
-      const baseHum = b.tool === 'koto' ? 0.045 : b.tool === 'bell' ? 0.055 : b.tool === 'wind' ? 0.028 : 0.018;
-      const humLevel = speed > 0.012 ? baseHum + speed * (b.tool === 'koto' ? 0.065 : 0.042) : 0.0001;
+      const baseHum =
+        b.tool === 'taiko' ? 0.075 :
+        b.tool === 'koto' || b.tool === 'biwa' ? 0.042 :
+        b.tool === 'bell' ? 0.055 :
+        b.tool === 'chime' ? 0.032 :
+        b.tool === 'wind' ? 0.028 :
+        0.018;
+      const humLevel = speed > 0.012 ? baseHum + speed * (b.tool === 'koto' || b.tool === 'taiko' ? 0.065 : 0.042) : 0.0001;
       b.tensionGain.gain.cancelScheduledValues(now);
       b.tensionGain.gain.setTargetAtTime(humLevel, now, 0.022);
       b.tensionGain.gain.setTargetAtTime(0.0001, now + 0.085, 0.055);
@@ -5868,6 +6225,9 @@ const TOOL_INK_COST = {
   koto: 1.15,
   wind: 0.85,
   bell: 90,
+  taiko: 95,
+  biwa: 1.05,
+  chime: 0.65,
 };
 
 const PHYS_SUBSTEPS = 4;
@@ -6271,24 +6631,26 @@ class PhysicsWorld {
     if (!type || !Object.prototype.hasOwnProperty.call(TOOL_INK_COST, type)) {
       return 0;
     }
-    if (type === 'bell') {
+    if (type === 'bell' || type === 'taiko') {
+      const minR = type === 'taiko' ? 26 : PHYS_BELL_MIN_RADIUS;
+      const maxR = type === 'taiko' ? 64 : PHYS_BELL_MAX_RADIUS;
       const r = physClamp(
-        Number.isFinite(radius) ? radius : 36,
-        PHYS_BELL_MIN_RADIUS,
-        PHYS_BELL_MAX_RADIUS
+        Number.isFinite(radius) ? radius : (type === 'taiko' ? 38 : 36),
+        minR,
+        maxR
       );
-      return Math.max(1, Math.round(TOOL_INK_COST.bell * (r / 36)));
+      return Math.max(1, Math.round(TOOL_INK_COST[type] * (r / 36)));
     }
 
     const clean = physSanitizePoints(points);
     if (clean.length < 2) return 0;
 
-    if (type === 'koto') {
+    if (type === 'koto' || type === 'biwa') {
       const p0 = clean[0];
       const p1 = clean[clean.length - 1];
       const len = Math.hypot(p1.x - p0.x, p1.y - p0.y);
       if (len < 1) return 0;
-      return Math.max(1, Math.round(len * TOOL_INK_COST.koto));
+      return Math.max(1, Math.round(len * TOOL_INK_COST[type]));
     }
 
     const resampled = physSmoothAndResample(clean, 12);
@@ -6328,18 +6690,20 @@ class PhysicsWorld {
 
     let stroke = null;
 
-    if (type === 'bell') {
+    if (type === 'bell' || type === 'taiko') {
       const clean = physSanitizePoints(rawPoints);
       if (clean.length < 1) return null;
       const center = { x: clean[0].x, y: clean[0].y };
+      const minR = type === 'taiko' ? 26 : PHYS_BELL_MIN_RADIUS;
+      const maxR = type === 'taiko' ? 64 : PHYS_BELL_MAX_RADIUS;
       const r = physClamp(
-        Number.isFinite(strokeInput.radius) ? strokeInput.radius : 34,
-        PHYS_BELL_MIN_RADIUS,
-        PHYS_BELL_MAX_RADIUS
+        Number.isFinite(strokeInput.radius) ? strokeInput.radius : (type === 'taiko' ? 38 : 34),
+        minR,
+        maxR
       );
       stroke = {
         id: `st_${this._nextStrokeId++}`,
-        type: 'bell',
+        type,
         points: [center],
         x: center.x,
         y: center.y,
@@ -6351,7 +6715,7 @@ class PhysicsWorld {
         vibration: 0,
         createdAt: this.time,
       };
-    } else if (type === 'koto') {
+    } else if (type === 'koto' || type === 'biwa') {
       const clean = physSanitizePoints(rawPoints);
       if (clean.length < 2) return null;
       const p0 = { x: clean[0].x, y: clean[0].y };
@@ -6361,15 +6725,15 @@ class PhysicsWorld {
       const { segs } = physBuildSegments([p0, p1]);
       stroke = {
         id: `st_${this._nextStrokeId++}`,
-        type: 'koto',
+        type,
         points: [p0, p1],
         ax: p0.x,
         ay: p0.y,
         bx: p1.x,
         by: p1.y,
-        thickness: PHYS_KOTO_THICKNESS,
-        restitution: PHYS_KOTO_RESTITUTION,
-        minBounce: PHYS_KOTO_MIN_BOUNCE,
+        thickness: type === 'biwa' ? 6 : PHYS_KOTO_THICKNESS,
+        restitution: type === 'biwa' ? 0.74 : PHYS_KOTO_RESTITUTION,
+        minBounce: type === 'biwa' ? 175 : PHYS_KOTO_MIN_BOUNCE,
         cost,
         length: len,
         pitchNorm: physLengthToPitchNorm(len),
@@ -6380,18 +6744,19 @@ class PhysicsWorld {
         createdAt: this.time,
         _segs: segs,
       };
-    } else if (type === 'bamboo') {
+    } else if (type === 'bamboo' || type === 'chime') {
       const pts = physSmoothAndResample(rawPoints, 12);
       if (pts.length < 2) return null;
       const { segs, totalLen } = physBuildSegments(pts);
       if (totalLen < 20 || segs.length === 0) return null;
       stroke = {
         id: `st_${this._nextStrokeId++}`,
-        type: 'bamboo',
+        type,
         points: pts,
-        thickness: PHYS_BAMBOO_THICKNESS,
+        thickness: type === 'chime' ? 9 : PHYS_BAMBOO_THICKNESS,
         restitution: PHYS_BAMBOO_RESTITUTION,
         minBounce: PHYS_BAMBOO_MIN_BOUNCE,
+        passThrough: type === 'chime',
         cost,
         length: totalLen,
         pitchNorm: physLengthToPitchNorm(totalLen),
@@ -6438,7 +6803,7 @@ class PhysicsWorld {
 
     for (let i = this.strokes.length - 1; i >= 0; i--) {
       const st = this.strokes[i];
-      if (st.type === 'bell') {
+      if (st.type === 'bell' || st.type === 'taiko') {
         const d = Math.hypot(x - st.x, y - st.y);
         const threshold = st.radius + hitRadius * 0.55;
         if (d <= threshold && d - st.radius < bestMargin) {
@@ -6586,15 +6951,15 @@ class PhysicsWorld {
       const st = this.strokes[i];
       if (st.vibration > 0) {
         st.vibration = Math.max(0, st.vibration - subDt * 2.3);
-        if (st.type === 'bamboo') {
+        if (st.type === 'bamboo' || st.type === 'chime') {
           st.vibrationPhase = (st.vibrationPhase || 0) + subDt * 44;
         }
       }
-      if (st.type === 'bell' && st.pulse > 0) {
+      if ((st.type === 'bell' || st.type === 'taiko') && st.pulse > 0) {
         st.pulse = Math.max(0, st.pulse - subDt * 2.0);
         st.vibration = st.pulse;
       }
-      if (st.type === 'koto' && st.wave && st.waveVel) {
+      if ((st.type === 'koto' || st.type === 'biwa') && st.wave && st.waveVel) {
         const w = st.wave;
         const v = st.waveVel;
         const n = w.length;
@@ -6792,7 +7157,7 @@ class PhysicsWorld {
       const st = this.strokes[i];
       if (st.type === 'wind') continue;
 
-      if (st.type === 'bell') {
+      if (st.type === 'bell' || st.type === 'taiko') {
         const dx = pearl.x - st.x;
         const dy = pearl.y - st.y;
         const dist = Math.hypot(dx, dy);
@@ -6820,11 +7185,12 @@ class PhysicsWorld {
           const vt = pearl.vx * tx + pearl.vy * ty;
           const impactSpeed = Math.max(Math.abs(vn), Math.hypot(pearl.vx, pearl.vy));
 
+          const isTaiko = st.type === 'taiko';
           const onCooldown = (pearl.strokeCooldowns[st.id] || 0) > 0;
           const outVn = onCooldown
             ? Math.max(120, -vn * 0.88)
-            : Math.max(PHYS_BELL_MIN_BOUNCE, -vn * 0.92);
-          const outVt = vt * 0.88;
+            : Math.max(isTaiko ? 430 : PHYS_BELL_MIN_BOUNCE, -vn * (isTaiko ? 1.04 : 0.92));
+          const outVt = vt * (isTaiko ? 0.82 : 0.88);
 
           pearl.vx = nx * outVn + tx * outVt;
           pearl.vy = ny * outVn + ty * outVt;
@@ -6834,8 +7200,8 @@ class PhysicsWorld {
             st.pulse = 1.0;
             st.vibration = 1.0;
             events.push({
-              type: 'hit_bell',
-              tool: 'bell',
+              type: isTaiko ? 'hit_taiko' : 'hit_bell',
+              tool: st.type,
               strokeId: st.id,
               x: st.x + nx * st.radius,
               y: st.y + ny * st.radius,
@@ -6850,7 +7216,7 @@ class PhysicsWorld {
         continue;
       }
 
-      // 'bamboo' or 'koto' capsule / filament collision with swept segment guard
+      // 'bamboo', 'koto', 'biwa', or pass-through 'chime' capsule / filament detection
       const segs = st._segs;
       if (!segs || segs.length === 0) continue;
       const minDist = (st.thickness || 6) + pearl.radius;
@@ -6863,7 +7229,7 @@ class PhysicsWorld {
       let hitSegT = 0;
       let foundSweep = false;
 
-      // 1. Check swept center crossing so fast pearls never tunnel across thin koto filaments
+      // 1. Check swept center crossing so fast pearls never tunnel across thin strings
       for (let k = 0; k < segs.length; k++) {
         const s = segs[k];
         const cross = physSegmentIntersection(
@@ -6934,6 +7300,33 @@ class PhysicsWorld {
         }
       }
 
+      // Pass-through crystalline chime curtain: rings without deflecting pearl trajectory
+      if (st.type === 'chime') {
+        if ((pearl.strokeCooldowns[st.id] || 0) <= 0) {
+          pearl.strokeCooldowns[st.id] = 0.22;
+          const arcFrac = st.length > 0
+            ? physClamp((hitSeg.startLen + hitSegT * hitSeg.len) / st.length, 0, 1)
+            : 0.5;
+          st.vibration = 1.0;
+          st.hitPoint = { x: hitCx, y: hitCy, t: arcFrac };
+          const chimePitch = physClamp(st.pitchNorm + (arcFrac - 0.5) * 0.28, 0.05, 0.98);
+          const spd = Math.hypot(pearl.vx, pearl.vy);
+          events.push({
+            type: 'hit_chime',
+            tool: 'chime',
+            strokeId: st.id,
+            x: hitCx,
+            y: hitCy,
+            vx: pearl.vx,
+            vy: pearl.vy,
+            velocity: physClamp(spd / 380, 0.35, 1.0),
+            pitchNorm: chimePitch,
+            pan: physPan(hitCx),
+          });
+        }
+        continue;
+      }
+
       // Resolve position outside capsule
       pearl.x = hitCx + hitNx * (minDist + 0.18);
       pearl.y = hitCy + hitNy * (minDist + 0.18);
@@ -6949,7 +7342,7 @@ class PhysicsWorld {
       const onCooldown = (pearl.strokeCooldowns[st.id] || 0) > 0;
       const minBounce = onCooldown ? 55 : st.minBounce;
       const outVn = Math.max(minBounce, -vn * st.restitution);
-      const tangKeep = st.type === 'koto' ? 0.985 : 0.96;
+      const tangKeep = st.type === 'koto' || st.type === 'biwa' ? 0.985 : 0.96;
       const outVt = vt * tangKeep;
 
       pearl.vx = hitNx * outVn + tx * outVt;
@@ -6964,15 +7357,15 @@ class PhysicsWorld {
         st.vibration = 1.0;
         st.hitPoint = { x: hitCx, y: hitCy, t: arcFrac };
 
-        if (st.type === 'koto') {
+        if (st.type === 'koto' || st.type === 'biwa') {
           const segNx = -hitSeg.ty;
           const segNy = hitSeg.tx;
           // Pluck displacement goes opposite the approach normal (string bows inward on impact)
           const sideSign = (hitNx * segNx + hitNy * segNy) >= 0 ? -1 : 1;
           this._exciteKotoWave(st, arcFrac, Math.max(impactSpeed, outVn), sideSign);
           events.push({
-            type: 'hit_koto',
-            tool: 'koto',
+            type: st.type === 'biwa' ? 'hit_biwa' : 'hit_koto',
+            tool: st.type,
             strokeId: st.id,
             x: hitCx,
             y: hitCy,
@@ -8275,6 +8668,149 @@ class SumiRenderer {
           break;
         }
 
+        case 'hit_taiko': {
+          // Deep sumi-ink & warm ember shockwave rings
+          this._pushRipple({
+            x,
+            y,
+            r0: 22,
+            r1: 98 + vel * 30,
+            lw: 3.4,
+            color: pal.inkCore,
+            alpha: 0.56,
+            life: 0,
+            maxLife: 0.68
+          });
+          this._pushRipple({
+            x,
+            y,
+            r0: 14,
+            r1: 68 + vel * 20,
+            lw: 1.8,
+            color: '#C96D2E',
+            alpha: 0.52,
+            life: -0.04,
+            maxLife: 0.56
+          });
+          const count = Math.round(12 + vel * 8);
+          for (let k = 0; k < count; k++) {
+            const ang = (k / count) * _SR.TAU + (Math.random() - 0.5) * 0.3;
+            const spd = 85 + Math.random() * 155;
+            this._pushParticle({
+              kind: 'ink_drop',
+              x: x + Math.cos(ang) * 16,
+              y: y + Math.sin(ang) * 16,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd,
+              gravity: 90,
+              drag: 0.93,
+              size: 2.8 + Math.random() * 2.6,
+              color: k % 3 === 0 ? '#D97B3A' : pal.inkCore,
+              life: 0,
+              maxLife: 0.48 + Math.random() * 0.25
+            });
+          }
+          this._pushGlyph({
+            text: _SR.pitchToKanji(ev.pitchNorm, ev.pitchGlyph),
+            x,
+            y: y - 20,
+            color: '#C96D2E',
+            life: 0,
+            maxLife: 1.15
+          });
+          break;
+        }
+
+        case 'hit_biwa': {
+          // Warm sandalwood/amber silk sparks & standing-wave ripple
+          const amber = this.theme === 'urushi' ? '#E49B5E' : '#A65628';
+          for (let k = 0; k < Math.round(8 + vel * 6); k++) {
+            const ang = Math.random() * _SR.TAU;
+            const spd = (40 + Math.random() * 125) * vel;
+            this._pushParticle({
+              kind: 'gold_leaf',
+              x,
+              y,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd - 24,
+              gravity: 85,
+              drag: 0.95,
+              size: 2.3 + Math.random() * 2.2,
+              spin: Math.random() * _SR.TAU,
+              spinVel: (Math.random() - 0.5) * 11,
+              rot: Math.random() * _SR.TAU,
+              color: k % 3 === 0 ? pal.goldBright : amber,
+              life: 0,
+              maxLife: 0.54 + Math.random() * 0.36
+            });
+          }
+          this._pushRipple({
+            x,
+            y,
+            r0: 5,
+            r1: 38 + vel * 20,
+            lw: 2.0,
+            color: amber,
+            alpha: 0.54,
+            life: 0,
+            maxLife: 0.54
+          });
+          this._pushGlyph({
+            text: _SR.pitchToKanji(ev.pitchNorm, ev.pitchGlyph),
+            x,
+            y: y - 14,
+            color: amber,
+            life: 0,
+            maxLife: 1.15
+          });
+          break;
+        }
+
+        case 'hit_chime': {
+          // Sparkling celadon-ice crystal motes & delicate expanding chime ring
+          const ice = this.theme === 'urushi' ? '#8BD2EC' : '#4C89A6';
+          this._pushRipple({
+            x,
+            y,
+            r0: 4,
+            r1: 44 + vel * 18,
+            lw: 1.6,
+            color: ice,
+            alpha: 0.58,
+            life: 0,
+            maxLife: 0.62
+          });
+          for (let k = 0; k < Math.round(7 + vel * 5); k++) {
+            const ang = Math.random() * _SR.TAU;
+            const spd = 35 + Math.random() * 95;
+            this._pushParticle({
+              kind: 'gold_leaf',
+              x,
+              y,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd - 30,
+              gravity: -18,
+              drag: 0.96,
+              size: 2.0 + Math.random() * 2.0,
+              spin: Math.random() * _SR.TAU,
+              spinVel: (Math.random() - 0.5) * 16,
+              rot: Math.random() * _SR.TAU,
+              color: k % 2 === 0 ? '#E6F7FF' : ice,
+              life: 0,
+              maxLife: 0.6 + Math.random() * 0.35
+            });
+          }
+          this._pushGlyph({
+            text: _SR.pitchToKanji(ev.pitchNorm, ev.pitchGlyph),
+            x,
+            y: y - 14,
+            color: ice,
+            life: 0,
+            maxLife: 1.15
+          });
+          break;
+        }
+
         case 'hit_lantern':
         case 'lantern_lit': {
           const isLit = ev.type === 'lantern_lit';
@@ -8954,11 +9490,14 @@ class SumiRenderer {
   }
 
   _drawStrokes(ctx, pal, strokes, t) {
-    // Draw wind washes underneath solid bamboo, koto strings, and hanko bells
+    // Draw wind washes and ethereal pass-through chime arcs underneath solid instruments
     for (let i = 0; i < strokes.length; i++) {
       const s = strokes[i];
-      if (s && s.type === 'wind') {
+      if (!s) continue;
+      if (s.type === 'wind') {
         this._drawWindStroke(ctx, pal, s, t, false);
+      } else if (s.type === 'chime') {
+        this._drawChimeStroke(ctx, pal, s, t, false);
       }
     }
     for (let i = 0; i < strokes.length; i++) {
@@ -8968,10 +9507,237 @@ class SumiRenderer {
         this._drawBambooStroke(ctx, pal, s, t, false);
       } else if (s.type === 'koto') {
         this._drawKotoStroke(ctx, pal, s, t, false);
+      } else if (s.type === 'biwa') {
+        this._drawBiwaStroke(ctx, pal, s, t, false);
       } else if (s.type === 'bell') {
         this._drawBellStroke(ctx, pal, s, t, false);
+      } else if (s.type === 'taiko') {
+        this._drawTaikoStroke(ctx, pal, s, t, false);
       }
     }
+  }
+
+  _drawTaikoStroke(ctx, pal, stroke, t, isGhost, ghostTintColor = null) {
+    const pt = Array.isArray(stroke.points) && stroke.points[0] ? stroke.points[0] : stroke;
+    if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) return;
+    const x = pt.x;
+    const y = pt.y;
+    const baseR = Number.isFinite(stroke.radius) ? stroke.radius : 38;
+    const pulse = isGhost ? 0 : _SR.clamp(Number(stroke.pulse) || 0, 0, 1.2);
+    const r = baseR * (1 + pulse * 0.08);
+    const isUrushi = this.theme === 'urushi';
+    const rimColor = ghostTintColor || (isUrushi ? '#8A4B26' : '#3B2316');
+    const skinLight = isUrushi ? '#3D342B' : '#F3E7D0';
+    const skinEdge = isUrushi ? '#26201B' : '#D9C3A0';
+    const accent = ghostTintColor || '#C96D2E';
+
+    ctx.save();
+    ctx.translate(x, y);
+    if (isGhost) ctx.globalAlpha = 0.62;
+
+    // Expanding drum resonance aura on strike
+    if (pulse > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = pulse * 0.45;
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + (1 - pulse) * 28, 0, _SR.TAU);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Soft drop shadow
+    ctx.fillStyle = isUrushi ? 'rgba(0,0,0,0.42)' : 'rgba(30,22,14,0.16)';
+    ctx.beginPath();
+    ctx.arc(2, 4, r + 4, 0, _SR.TAU);
+    ctx.fill();
+
+    // Keyaki wooden barrel rim
+    ctx.fillStyle = rimColor;
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 3.5, 0, _SR.TAU);
+    ctx.fill();
+
+    // Stretched drumhead skin radial gradient
+    const grad = ctx.createRadialGradient(-r * 0.2, -r * 0.22, r * 0.1, 0, 0, r);
+    grad.addColorStop(0, skinLight);
+    grad.addColorStop(1, skinEdge);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, r - 2.5, 0, _SR.TAU);
+    ctx.fill();
+
+    // Brass drum-head tacks (byou) around perimeter
+    const tackCount = 12;
+    ctx.fillStyle = pal.goldPrimary;
+    for (let i = 0; i < tackCount; i++) {
+      const a = (i / tackCount) * _SR.TAU;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * (r + 0.5), Math.sin(a) * (r + 0.5), 1.6, 0, _SR.TAU);
+      ctx.fill();
+    }
+
+    // Inner painted concentric ring & subtle Mitsudomoe-inspired triple swirl
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 1.4;
+    ctx.globalAlpha = isGhost ? 0.55 : 0.72;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.62, 0, _SR.TAU);
+    ctx.stroke();
+
+    ctx.fillStyle = isUrushi ? pal.goldBright : '#2A1D16';
+    ctx.globalAlpha = isGhost ? 0.5 : 0.78;
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * _SR.TAU + t * 0.18;
+      const cx = Math.cos(a) * (r * 0.24);
+      const cy = Math.sin(a) * (r * 0.24);
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 0.14, 0, _SR.TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  _drawBiwaStroke(ctx, pal, stroke, t, isGhost, ghostTintColor = null) {
+    const pts = stroke.points;
+    if (!Array.isArray(pts) || pts.length < 2) return;
+    const p0 = pts[0];
+    const p1 = pts[pts.length - 1];
+    const dx = p1.x - p0.x;
+    const dy = p1.y - p0.y;
+    const len = Math.hypot(dx, dy);
+    if (len < 4) return;
+    const nx = -dy / len;
+    const ny = dx / len;
+
+    const isUrushi = this.theme === 'urushi';
+    const woodMain = ghostTintColor || (isUrushi ? '#DF9254' : '#9C4D22');
+    const woodGlow = ghostTintColor || (isUrushi ? '#F2BE8A' : '#C9783E');
+    const wave = stroke.wave;
+    const nodeCount = wave && wave.length >= 4 ? wave.length : 20;
+
+    ctx.save();
+    if (isGhost) ctx.globalAlpha = 0.6;
+
+    // Warm resonant glow when plucked
+    const vib = isGhost ? 0 : _SR.clamp(Number(stroke.vibration) || 0, 0, 1.5);
+    if (vib > 0.02) {
+      ctx.save();
+      ctx.strokeStyle = woodGlow;
+      ctx.lineWidth = 7 + vib * 6;
+      ctx.globalAlpha = vib * 0.26;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (let i = 0; i < nodeCount; i++) {
+        const u = i / (nodeCount - 1);
+        const disp = wave ? wave[i] * 1.15 : 0;
+        const px = p0.x + dx * u + nx * disp;
+        const py = p0.y + dy * u + ny * disp;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Subtle ivory fret (ji) notches along the resting axis
+    const fretCount = Math.max(2, Math.min(5, Math.floor(len / 58)));
+    ctx.strokeStyle = isUrushi ? 'rgba(244, 232, 210, 0.45)' : 'rgba(120, 74, 42, 0.35)';
+    ctx.lineWidth = 1.3;
+    for (let f = 1; f <= fretCount; f++) {
+      const u = f / (fretCount + 1);
+      const fx = p0.x + dx * u;
+      const fy = p0.y + dy * u;
+      ctx.beginPath();
+      ctx.moveTo(fx - nx * 4.5, fy - ny * 4.5);
+      ctx.lineTo(fx + nx * 4.5, fy + ny * 4.5);
+      ctx.stroke();
+    }
+
+    // Main double-braided silk biwa string
+    ctx.strokeStyle = woodMain;
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    for (let i = 0; i < nodeCount; i++) {
+      const u = i / (nodeCount - 1);
+      const disp = wave && !isGhost ? wave[i] : 0;
+      const px = p0.x + dx * u + nx * disp;
+      const py = p0.y + dy * u + ny * disp;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+
+    // Inner specular highlight filament
+    ctx.strokeStyle = woodGlow;
+    ctx.lineWidth = 1.1;
+    ctx.globalAlpha = isGhost ? 0.45 : 0.72;
+    ctx.stroke();
+
+    // Carved sandalwood & ivory end bridge pins
+    ctx.globalAlpha = isGhost ? 0.65 : 1;
+    for (const end of [p0, p1]) {
+      ctx.fillStyle = isUrushi ? '#3A2418' : '#4A2816';
+      ctx.strokeStyle = woodGlow;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(end.x, end.y, 5.2, 0, _SR.TAU);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  _drawChimeStroke(ctx, pal, stroke, t, isGhost, ghostTintColor = null) {
+    const pts = stroke.points;
+    if (!Array.isArray(pts) || pts.length < 2) return;
+    const isUrushi = this.theme === 'urushi';
+    const iceMain = ghostTintColor || (isUrushi ? '#8BD2EC' : '#4A89A8');
+    const iceBright = ghostTintColor || (isUrushi ? '#E6F8FF' : '#B5DFEE');
+    const vib = isGhost ? 0 : _SR.clamp(Number(stroke.vibration) || 0, 0, 1.5);
+
+    ctx.save();
+    if (isGhost) ctx.globalAlpha = 0.58;
+
+    // Translucent porcelain mist halo
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = iceMain;
+    ctx.lineWidth = 10 + vib * 8;
+    ctx.globalAlpha = (isGhost ? 0.14 : 0.18) + vib * 0.22;
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.stroke();
+
+    // Delicate silver-celadon dotted chime thread
+    ctx.strokeStyle = iceMain;
+    ctx.lineWidth = 2.0;
+    ctx.globalAlpha = isGhost ? 0.62 : 0.78 + vib * 0.22;
+    ctx.setLineDash([4, 6]);
+    ctx.lineDashOffset = -t * 14;
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Small glowing glass/jade chime beads spaced along the curve
+    const samples = _SR.samplePolyline(pts, 34);
+    for (let i = 0; i < samples.length; i++) {
+      const sp = samples[i];
+      const shimmer = 0.65 + 0.35 * Math.sin(t * 3.4 + i * 1.15);
+      const beadR = 3.2 + vib * 2.4 * shimmer;
+      ctx.fillStyle = i % 2 === 0 ? iceBright : iceMain;
+      ctx.globalAlpha = (isGhost ? 0.55 : 0.85) * shimmer;
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, beadR, 0, _SR.TAU);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   _drawBambooStroke(ctx, pal, stroke, t, isGhost, ghostTintColor = null) {
@@ -10226,13 +10992,26 @@ class SumiRenderer {
           true,
           tint
         );
+      } else if (draft.type === 'taiko') {
+        this._drawTaikoStroke(
+          ctx,
+          pal,
+          { points: draft.points, radius: draft.radius || 38, pulse: 0 },
+          clock,
+          true,
+          tint
+        );
       } else if (draft.points.length >= 2) {
         if (draft.type === 'bamboo') {
           this._drawBambooStroke(ctx, pal, draft, clock, true, tint);
         } else if (draft.type === 'koto') {
           this._drawKotoStroke(ctx, pal, draft, clock, true, tint);
+        } else if (draft.type === 'biwa') {
+          this._drawBiwaStroke(ctx, pal, draft, clock, true, tint);
         } else if (draft.type === 'wind') {
           this._drawWindStroke(ctx, pal, draft, clock, true, tint);
+        } else if (draft.type === 'chime') {
+          this._drawChimeStroke(ctx, pal, draft, clock, true, tint);
         }
       }
 
@@ -10449,7 +11228,7 @@ const { SumiRenderer } = __sumiModules["renderer.js"];
 const STORAGE_PROGRESS_KEY = 'sumi_ne_progress_v1';
 const STORAGE_THEME_KEY = 'sumi_ne_theme_v1';
 
-const TOOL_ORDER = ['bamboo', 'koto', 'wind', 'bell', 'erase'];
+const TOOL_ORDER = ['bamboo', 'koto', 'wind', 'bell', 'taiko', 'biwa', 'chime', 'erase'];
 const MIN_POINT_SPACING = 8;
 const MIN_PATH_LENGTH = 32;
 const MIN_KOTO_LENGTH = 36;
@@ -10582,6 +11361,9 @@ function initSumiNeApp() {
     toolKoto: document.getElementById('tool-koto'),
     toolWind: document.getElementById('tool-wind'),
     toolBell: document.getElementById('tool-bell'),
+    toolTaiko: document.getElementById('tool-taiko'),
+    toolBiwa: document.getElementById('tool-biwa'),
+    toolChime: document.getElementById('tool-chime'),
     toolErase: document.getElementById('tool-erase'),
     btnEmit: document.getElementById('btn-emit'),
     btnPause: document.getElementById('btn-pause'),
@@ -11096,10 +11878,16 @@ function initSumiNeApp() {
       audio.playBamboo(pitchNorm, 0.42, pan);
     } else if (stroke.type === 'koto') {
       audio.playKoto(pitchNorm, 0.45, pan);
+    } else if (stroke.type === 'biwa') {
+      audio.playBiwa(pitchNorm, 0.46, pan);
     } else if (stroke.type === 'wind') {
       audio.playWindSwell(pitchNorm, 0.38, pan);
+    } else if (stroke.type === 'chime') {
+      audio.playChime(pitchNorm, 0.44, pan);
     } else if (stroke.type === 'bell') {
       audio.playBell(pitchNorm, 0.44, pan);
+    } else if (stroke.type === 'taiko') {
+      audio.playTaiko(pitchNorm, 0.5, pan);
     }
   }
 
@@ -11270,15 +12058,16 @@ function initSumiNeApp() {
   }
 
   function updateKotoDraft(endX, endY) {
+    const stringType = activeTool === 'biwa' ? 'biwa' : 'koto';
     const pts = [startPt, { x: endX, y: endY }];
     const spanLen = Math.hypot(endX - startPt.x, endY - startPt.y);
-    const cost = estimateStrokeCost('koto', pts);
+    const cost = estimateStrokeCost(stringType, pts);
     const valid = spanLen >= MIN_KOTO_LENGTH && canAffordCost(cost);
     const pitchNorm = audio.lengthToPitchNorm(Math.max(spanLen, MIN_KOTO_LENGTH));
     const pitchInfo = audio.getPitchGlyph(pitchNorm);
 
     draftStroke = {
-      type: 'koto',
+      type: stringType,
       points: pts,
       valid,
       cost,
@@ -11289,14 +12078,15 @@ function initSumiNeApp() {
   }
 
   function updateBellDraft(radius) {
+    const padType = activeTool === 'taiko' ? 'taiko' : 'bell';
     const pts = [startPt];
-    const cost = estimateStrokeCost('bell', pts, radius);
+    const cost = estimateStrokeCost(padType, pts, radius);
     const valid = canAffordCost(cost);
     const pitchNorm = bellRadiusToPitchNorm(radius);
     const pitchInfo = audio.getPitchGlyph(pitchNorm);
 
     draftStroke = {
-      type: 'bell',
+      type: padType,
       points: pts,
       radius,
       valid,
@@ -11360,27 +12150,27 @@ function initSumiNeApp() {
       return;
     }
 
-    if (activeTool === 'bamboo' || activeTool === 'wind') {
+    if (activeTool === 'bamboo' || activeTool === 'wind' || activeTool === 'chime') {
       pointerMode = 'draw_path';
       rawPathPoints = [{ x: wx, y: wy }];
       audio.startBrush(activeTool);
       const { pitchNorm } = updatePathDraft(wx, wy);
       audio.updateBrush(0.28, clamp(wx / WORLD_WIDTH, 0, 1), pitchNorm);
       if (currentMode === 'sandbox') sandboxUserEdited = true;
-    } else if (activeTool === 'koto') {
+    } else if (activeTool === 'koto' || activeTool === 'biwa') {
       pointerMode = 'draw_koto';
       startPt = { x: wx, y: wy };
       currentPt = { x: wx, y: wy };
-      audio.startBrush('koto');
+      audio.startBrush(activeTool);
       const { pitchNorm } = updateKotoDraft(wx, wy);
       audio.updateBrush(0.28, clamp(wx / WORLD_WIDTH, 0, 1), pitchNorm);
       if (currentMode === 'sandbox') sandboxUserEdited = true;
-    } else if (activeTool === 'bell') {
+    } else if (activeTool === 'bell' || activeTool === 'taiko') {
       pointerMode = 'draw_bell';
       startPt = { x: wx, y: wy };
-      bellRadius = BELL_DEFAULT_RADIUS;
+      bellRadius = activeTool === 'taiko' ? 38 : BELL_DEFAULT_RADIUS;
       bellDragged = false;
-      audio.startBrush('bell');
+      audio.startBrush(activeTool);
       const { pitchNorm } = updateBellDraft(bellRadius);
       audio.updateBrush(0.28, clamp(wx / WORLD_WIDTH, 0, 1), pitchNorm);
       if (currentMode === 'sandbox') sandboxUserEdited = true;
@@ -11428,11 +12218,14 @@ function initSumiNeApp() {
       lastPointerMoveAt = now;
     } else if (pointerMode === 'draw_bell') {
       const dragDist = Math.hypot(wx - startPt.x, wy - startPt.y);
+      const maxPadR = activeTool === 'taiko' ? 64 : BELL_MAX_RADIUS;
+      const minPadR = activeTool === 'taiko' ? 26 : BELL_MIN_RADIUS;
+      const defPadR = activeTool === 'taiko' ? 38 : BELL_DEFAULT_RADIUS;
       if (dragDist > 8) {
         bellDragged = true;
-        bellRadius = Math.round(clamp(dragDist, BELL_MIN_RADIUS, BELL_MAX_RADIUS));
+        bellRadius = Math.round(clamp(dragDist, minPadR, maxPadR));
       } else if (!bellDragged) {
-        bellRadius = BELL_DEFAULT_RADIUS;
+        bellRadius = defPadR;
       }
       const { pitchNorm } = updateBellDraft(bellRadius);
       const speedNorm = clamp(dragDist / 120, 0.12, 0.75);
@@ -11481,7 +12274,8 @@ function initSumiNeApp() {
         const endPt = { x: wx, y: wy };
         const spanLen = Math.hypot(endPt.x - startPt.x, endPt.y - startPt.y);
         if (spanLen >= MIN_KOTO_LENGTH) {
-          const created = world.addStroke({ type: 'koto', points: [startPt, endPt] });
+          const stringType = activeTool === 'biwa' ? 'biwa' : 'koto';
+          const created = world.addStroke({ type: stringType, points: [startPt, endPt] });
           if (created) {
             updateInkHud();
             playGentlePlacementCue(created);
@@ -11490,8 +12284,10 @@ function initSumiNeApp() {
           }
         }
       } else if (mode === 'draw_bell') {
-        const radius = bellDragged ? bellRadius : BELL_DEFAULT_RADIUS;
-        const created = world.addStroke({ type: 'bell', points: [startPt], radius });
+        const padType = activeTool === 'taiko' ? 'taiko' : 'bell';
+        const defPadR = padType === 'taiko' ? 38 : BELL_DEFAULT_RADIUS;
+        const radius = bellDragged ? bellRadius : defPadR;
+        const created = world.addStroke({ type: padType, points: [startPt], radius });
         if (created) {
           updateInkHud();
           playGentlePlacementCue(created);
@@ -11822,7 +12618,7 @@ function initSumiNeApp() {
     if (isIntroOpen()) return;
 
     if (!e.ctrlKey && !e.metaKey && !e.altKey) {
-      if (e.key >= '1' && e.key <= '5') {
+      if (e.key >= '1' && e.key <= '8') {
         const idx = Number(e.key) - 1;
         selectTool(TOOL_ORDER[idx], true);
         return;

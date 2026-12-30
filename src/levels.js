@@ -241,7 +241,7 @@ export const LEVELS = [
     scale: 'miyakobushi',
     inkBudget: 680,
     starThresholds: [680, 520, 390],
-    allowedTools: ['bamboo', 'koto', 'wind', 'bell'],
+    allowedTools: ['bamboo', 'koto', 'wind', 'bell', 'biwa'],
     emitters: [
       {
         id: 'c5_em1',
@@ -315,7 +315,7 @@ export const LEVELS = [
     scale: 'wholetone',
     inkBudget: 640,
     starThresholds: [640, 490, 360],
-    allowedTools: ['bamboo', 'koto', 'wind', 'bell'],
+    allowedTools: ['bamboo', 'koto', 'wind', 'bell', 'taiko', 'biwa'],
     emitters: [
       {
         id: 'c6_em1',
@@ -383,7 +383,7 @@ export const LEVELS = [
     scale: 'ryukyu',
     inkBudget: 860,
     starThresholds: [860, 680, 540],
-    allowedTools: ['bamboo', 'koto', 'wind', 'bell'],
+    allowedTools: ['bamboo', 'koto', 'wind', 'bell', 'taiko', 'biwa', 'chime'],
     emitters: [
       {
         id: 'c7_em1',
@@ -473,7 +473,7 @@ export const LEVELS = [
     scale: 'lydian',
     inkBudget: 920,
     starThresholds: [920, 740, 580],
-    allowedTools: ['bamboo', 'koto', 'wind', 'bell'],
+    allowedTools: ['bamboo', 'koto', 'wind', 'bell', 'taiko', 'biwa', 'chime'],
     emitters: [
       {
         id: 'c8_em1',
