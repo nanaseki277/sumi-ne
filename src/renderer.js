@@ -2655,8 +2655,212 @@ export class SumiRenderer {
     }
   }
 
+  _drawTutorialGuide(ctx, pal, guide, clock) {
+    if (!guide) return;
+    const stroke = guide.stroke;
+    const strokeColor =
+      stroke && stroke.type === 'koto'
+        ? pal.goldPrimary
+        : stroke && stroke.type === 'wind'
+          ? pal.windPrimary
+          : stroke && stroke.type === 'bell'
+            ? pal.cinnabar
+            : pal.goldPrimary;
+
+    ctx.save();
+
+    // 1. Animated dashed tracing guide path (or bell seal target ring)
+    if (stroke && Array.isArray(stroke.points) && stroke.points.length > 0) {
+      const pts = stroke.points;
+      if (stroke.type === 'bell') {
+        const p0 = pts[0];
+        const r = Number.isFinite(stroke.radius) ? stroke.radius : 36;
+        const pulse = 0.5 + 0.5 * Math.sin(clock * 3.2);
+
+        ctx.save();
+        ctx.translate(p0.x, p0.y);
+        ctx.globalAlpha = 0.35 + pulse * 0.25;
+        ctx.setLineDash([7, 6]);
+        ctx.lineDashOffset = -clock * 22;
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, r + pulse * 6, 0, _SR.TAU);
+        ctx.stroke();
+
+        ctx.setLineDash([]);
+        ctx.fillStyle = strokeColor;
+        ctx.globalAlpha = 0.14 + pulse * 0.12;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.85, 0, _SR.TAU);
+        ctx.fill();
+
+        ctx.globalAlpha = 0.85;
+        ctx.font = '600 13px "Hiragino Mincho ProN", "Noto Serif CJK JP", "Songti SC", serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = pal.inkCore;
+        ctx.fillText('點此落印', 0, r + 20);
+        ctx.restore();
+      } else if (pts.length >= 2) {
+        // Compute cumulative arc lengths for smooth gliding brush-tip orb
+        const segLens = [0];
+        let totalLen = 0;
+        for (let i = 1; i < pts.length; i++) {
+          totalLen += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+          segLens.push(totalLen);
+        }
+
+        const sampleAt = (u) => {
+          const target = _SR.clamp(u, 0, 1) * totalLen;
+          for (let i = 1; i < segLens.length; i++) {
+            if (target <= segLens[i] || i === segLens.length - 1) {
+              const span = Math.max(1e-4, segLens[i] - segLens[i - 1]);
+              const f = _SR.clamp((target - segLens[i - 1]) / span, 0, 1);
+              return {
+                x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * f,
+                y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * f,
+              };
+            }
+          }
+          return pts[pts.length - 1];
+        };
+
+        // Soft glowing underlay along the guide curve
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.globalAlpha = 0.16;
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = 14;
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.stroke();
+
+        // Animated dashed calligraphy tracing line
+        ctx.globalAlpha = 0.72;
+        ctx.setLineDash([10, 8]);
+        ctx.lineDashOffset = -clock * 32;
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Start & End anchor rings
+        const pStart = pts[0];
+        const pEnd = pts[pts.length - 1];
+        for (const [pt, label] of [
+          [pStart, '起筆'],
+          [pEnd, '收筆'],
+        ]) {
+          ctx.globalAlpha = 0.82;
+          ctx.fillStyle = pal.bgMid;
+          ctx.strokeStyle = strokeColor;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 6, 0, _SR.TAU);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.font = '600 12px "Hiragino Mincho ProN", "Noto Serif CJK JP", "Songti SC", serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'bottom';
+          ctx.fillStyle = pal.inkCore;
+          ctx.globalAlpha = 0.78;
+          ctx.fillText(label, pt.x, pt.y - 11);
+        }
+
+        // Gliding luminous brush-tip indicator looping smoothly along the guide
+        const cycle = (clock * 0.48) % 1.25;
+        const progress = _SR.clamp(cycle / 0.92, 0, 1);
+        const orbAlpha = cycle <= 0.92 ? Math.sin(progress * Math.PI) : 0;
+        if (orbAlpha > 0.02) {
+          const head = sampleAt(progress);
+          const orbR = 11 + (1 - orbAlpha) * 5;
+          const grad = ctx.createRadialGradient(head.x, head.y, 2, head.x, head.y, orbR * 2.2);
+          grad.addColorStop(0, pal.cinnabar);
+          grad.addColorStop(0.45, strokeColor);
+          grad.addColorStop(1, 'rgba(0,0,0,0)');
+
+          ctx.globalAlpha = orbAlpha * 0.85;
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(head.x, head.y, orbR * 2.2, 0, _SR.TAU);
+          ctx.fill();
+
+          ctx.globalAlpha = orbAlpha * 0.95;
+          ctx.fillStyle = '#FAF6EE';
+          ctx.strokeStyle = pal.cinnabar;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(head.x, head.y, 5.5, 0, _SR.TAU);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    // 2. Diegetic world callout labels (e.g., Chapter 1 Spout, Dry Stone, Lantern)
+    if (Array.isArray(guide.callouts) && guide.callouts.length > 0) {
+      const isUrushi = this.theme === 'urushi';
+      const pillBg = isUrushi ? 'rgba(20, 24, 30, 0.82)' : 'rgba(250, 246, 238, 0.88)';
+      const pillBorder = isUrushi ? 'rgba(234, 185, 92, 0.38)' : 'rgba(120, 96, 62, 0.32)';
+
+      for (let i = 0; i < guide.callouts.length; i++) {
+        const c = guide.callouts[i];
+        const lx = c.x + (c.dx || 0);
+        const ly = c.y + (c.dy || 0);
+
+        ctx.save();
+        // Delicate hairline leader from element to label
+        ctx.strokeStyle = pillBorder;
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(c.x, c.y);
+        ctx.lineTo(lx, ly);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.font = '600 13px "Hiragino Mincho ProN", "Noto Serif CJK JP", "Songti SC", serif';
+        const textW = ctx.measureText(c.title).width;
+        const padX = 10;
+        const boxW = textW + padX * 2;
+        const boxH = 26;
+        const bx = lx - boxW * 0.5;
+        const by = ly - boxH * 0.5;
+
+        ctx.fillStyle = pillBg;
+        ctx.strokeStyle = pillBorder;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, boxW, boxH, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = pal.inkCore;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(c.title, lx, ly + 0.5);
+        ctx.restore();
+      }
+    }
+
+    ctx.restore();
+  }
+
   _drawInteractionOverlay(ctx, pal, ui, clock) {
     if (!ui) return;
+
+    // 0. Diegetic onboarding ghost stroke & Chapter 1 world callouts
+    if (ui.tutorialGuide && !ui.draftStroke) {
+      this._drawTutorialGuide(ctx, pal, ui.tutorialGuide, clock);
+    }
 
     // 1. Draft stroke artistic preview + floating pitch & ink-cost badge
     const draft = ui.draftStroke;

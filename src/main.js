@@ -166,6 +166,11 @@ export function initSumiNeApp() {
     btnVictorySandbox: document.getElementById('btn-victory-sandbox'),
     helpModal: document.getElementById('help-modal'),
     btnCloseHelp: document.getElementById('btn-close-help'),
+    tutorialCoach: document.getElementById('tutorial-coach'),
+    tutorialBadge: document.getElementById('tutorial-badge'),
+    tutorialText: document.getElementById('tutorial-text'),
+    tutorialSub: document.getElementById('tutorial-sub'),
+    btnSkipTutorial: document.getElementById('btn-skip-tutorial'),
   };
 
   const toolButtons = Array.from(document.querySelectorAll('.tool-btn'));
@@ -185,6 +190,15 @@ export function initSumiNeApp() {
   let isMuted = false;
   let ambientActive = dom.btnAmbient ? dom.btnAmbient.classList.contains('is-active') || true : true;
   let audioUnlocked = false;
+  let tutorialDismissed = (() => {
+    try {
+      return window.localStorage.getItem('sumi_ne_tutorial_v1') === 'dismissed';
+    } catch (_) {
+      return false;
+    }
+  })();
+  let lastTutorialKey = '';
+  let sandboxUserEdited = false;
 
   // Pointer & drawing interaction state
   let activePointerId = null;
@@ -637,13 +651,13 @@ export function initSumiNeApp() {
     const pitchNorm = Number.isFinite(stroke.pitchNorm) ? stroke.pitchNorm : 0.5;
 
     if (stroke.type === 'bamboo') {
-      audio.playBamboo(pitchNorm, 0.24, pan);
+      audio.playBamboo(pitchNorm, 0.42, pan);
     } else if (stroke.type === 'koto') {
-      audio.playKoto(pitchNorm, 0.28, pan);
+      audio.playKoto(pitchNorm, 0.45, pan);
     } else if (stroke.type === 'wind') {
-      audio.playWindSwell(pitchNorm, 0.22, pan);
+      audio.playWindSwell(pitchNorm, 0.38, pan);
     } else if (stroke.type === 'bell') {
-      audio.playBell(pitchNorm, 0.28, pan);
+      audio.playBell(pitchNorm, 0.44, pan);
     }
   }
 
@@ -908,13 +922,17 @@ export function initSumiNeApp() {
       pointerMode = 'draw_path';
       rawPathPoints = [{ x: wx, y: wy }];
       audio.startBrush(activeTool);
-      updatePathDraft(wx, wy);
+      const { pitchNorm } = updatePathDraft(wx, wy);
+      audio.updateBrush(0.28, clamp(wx / WORLD_WIDTH, 0, 1), pitchNorm);
+      if (currentMode === 'sandbox') sandboxUserEdited = true;
     } else if (activeTool === 'koto') {
       pointerMode = 'draw_koto';
       startPt = { x: wx, y: wy };
       currentPt = { x: wx, y: wy };
       audio.startBrush('koto');
-      updateKotoDraft(wx, wy);
+      const { pitchNorm } = updateKotoDraft(wx, wy);
+      audio.updateBrush(0.28, clamp(wx / WORLD_WIDTH, 0, 1), pitchNorm);
+      if (currentMode === 'sandbox') sandboxUserEdited = true;
     } else if (activeTool === 'bell') {
       pointerMode = 'draw_bell';
       startPt = { x: wx, y: wy };
@@ -922,7 +940,8 @@ export function initSumiNeApp() {
       bellDragged = false;
       audio.startBrush('bell');
       const { pitchNorm } = updateBellDraft(bellRadius);
-      audio.updateBrush(0.25, clamp(wx / WORLD_WIDTH, 0, 1), pitchNorm);
+      audio.updateBrush(0.28, clamp(wx / WORLD_WIDTH, 0, 1), pitchNorm);
+      if (currentMode === 'sandbox') sandboxUserEdited = true;
     }
   });
 
@@ -1456,6 +1475,144 @@ export function initSumiNeApp() {
   // Main 60fps Simulation & Render Loop
   let lastFrameTime = performance.now();
 
+  if (dom.btnSkipTutorial) {
+    dom.btnSkipTutorial.addEventListener('click', () => {
+      tutorialDismissed = true;
+      try {
+        window.localStorage.setItem('sumi_ne_tutorial_v1', 'dismissed');
+      } catch (_) {
+        // Ignore storage errors
+      }
+      setHidden(dom.tutorialCoach, true);
+      if (audioUnlocked && !isMuted) {
+        audio.playUiClick('tap');
+      }
+    });
+  }
+
+  function computeOnboardingState(ws, introVisible) {
+    const anyModal =
+      introVisible ||
+      isOverlayOpen(dom.chapterDrawer) ||
+      isOverlayOpen(dom.victoryModal) ||
+      isOverlayOpen(dom.helpModal);
+
+    if (tutorialDismissed || anyModal || demoDrawing || !ws || ws.levelWon) {
+      return { key: 'hidden', guide: null, coach: null };
+    }
+
+    const strokes = Array.isArray(ws.strokes) ? ws.strokes : [];
+
+    if (currentMode === 'journey') {
+      const level = LEVELS[currentLevelIndex];
+      if (!level) return { key: 'hidden', guide: null, coach: null };
+
+      if (level.id === 1) {
+        if (strokes.length === 0) {
+          const demo0 = Array.isArray(level.demoSolution) ? level.demoSolution[0] : null;
+          const em = Array.isArray(level.emitters) ? level.emitters[0] : null;
+          const ln = Array.isArray(level.lanterns) ? level.lanterns[0] : null;
+          const st = Array.isArray(level.stones) ? level.stones[0] : null;
+          const callouts = [];
+          if (em) callouts.push({ x: em.x, y: em.y, dx: 112, dy: -22, title: '露泉 · 水珠落下' });
+          if (st) callouts.push({ x: st.x, y: st.y, dx: -110, dy: 28, title: '乾墨石 · 碰觸吸收' });
+          if (ln) callouts.push({ x: ln.x, y: ln.y, dx: 118, dy: -36, title: '風鈴燈 · 引露點亮' });
+
+          return {
+            key: 'j1_step1',
+            guide: { stroke: demo0, callouts },
+            coach: {
+              badge: '指引 1/2',
+              text: '按住畫布沿虛線拖曳，畫出「墨竹」將落下的露珠彈向風鈴燈',
+              sub: 'Drag along the dashed guide to brush a Bamboo path toward the lantern',
+            },
+          };
+        }
+
+        return {
+          key: 'j1_step2',
+          guide: null,
+          coach: {
+            badge: '指引 2/2',
+            text: '很好！觀察露珠彈入風鈴燈 — 畫錯可按右鍵或點「拭墨」擦除，筆畫越短音越高',
+            sub: 'Watch pearls light the lantern — right-click or use Erase to refine; shorter strokes play higher notes',
+          },
+        };
+      }
+
+      // First-time intro for newly unlocked instruments in Chapters 2, 3, 4 (while canvas has 0 strokes)
+      if (strokes.length === 0 && (level.id === 2 || level.id === 3 || level.id === 4)) {
+        const demo0 = Array.isArray(level.demoSolution) ? level.demoSolution[0] : null;
+        if (level.id === 2) {
+          return {
+            key: 'j2_koto',
+            guide: { stroke: demo0, callouts: [] },
+            coach: {
+              badge: '新樂器 · 金繕',
+              text: '底部選擇「金繕」，沿虛線拉出一條繃緊金弦，把露珠高高彈過石柱',
+              sub: 'Select Koto (2) and stretch a taut golden string to vault pearls over the stone pillar',
+            },
+          };
+        }
+        if (level.id === 3) {
+          return {
+            key: 'j3_wind',
+            guide: { stroke: demo0, callouts: [] },
+            coach: {
+              badge: '新樂器 · 青嵐',
+              text: '底部選擇「青嵐」，沿虛線由下往上揮出風帶，逆重力托起露珠越過山脊',
+              sub: 'Select Wind (3) and sweep upward along the guide to lift pearls over the stone ridge',
+            },
+          };
+        }
+        if (level.id === 4) {
+          return {
+            key: 'j4_bell',
+            guide: { stroke: demo0, callouts: [] },
+            coach: {
+              badge: '新樂器 · 朱印',
+              text: '底部選擇「朱印」，點擊或拖曳大小落印，將落下的露珠四向彈射至燈籠',
+              sub: 'Select Bell (4) and click or drag at the mark to stamp a resonant bumper seal',
+            },
+          };
+        }
+      }
+
+      return { key: 'hidden', guide: null, coach: null };
+    }
+
+    // Sandbox gentle one-line welcome before user draws
+    if (currentMode === 'sandbox' && !sandboxUserEdited) {
+      return {
+        key: 'sandbox_intro',
+        guide: null,
+        coach: {
+          badge: '自在庭園',
+          text: '可直接畫出新樂器參與合奏，或在右上角切換音階與 3 座自動音樂雕塑',
+          sub: 'Brush freely to join the ensemble, or switch scales & kinetic sculptures in the panel',
+        },
+      };
+    }
+
+    return { key: 'hidden', guide: null, coach: null };
+  }
+
+  function syncTutorialCoachDom(onboarding) {
+    if (!dom.tutorialCoach) return;
+    if (onboarding.key === lastTutorialKey) return;
+    lastTutorialKey = onboarding.key;
+
+    if (!onboarding.coach) {
+      setHidden(dom.tutorialCoach, true);
+      return;
+    }
+
+    if (dom.tutorialBadge) dom.tutorialBadge.textContent = onboarding.coach.badge;
+    if (dom.tutorialText) dom.tutorialText.textContent = onboarding.coach.text;
+    if (dom.tutorialSub) dom.tutorialSub.textContent = onboarding.coach.sub;
+    setHidden(dom.tutorialCoach, false);
+  }
+
   function tick(now) {
     const dt = clamp((now - lastFrameTime) / 1000, 0.001, 0.033);
     lastFrameTime = now;
@@ -1489,14 +1646,19 @@ export function initSumiNeApp() {
       }
     }
 
+    const worldState = world.getState();
+    const onboarding = computeOnboardingState(worldState, introVisible);
+    syncTutorialCoachDom(onboarding);
+
     const interactionState = {
       activeTool: pointerMode === 'erase' ? 'erase' : activeTool,
       draftStroke,
       hoverWorld,
       paused: isPaused,
+      tutorialGuide: onboarding.guide,
     };
 
-    renderer.render(world.getState(), interactionState);
+    renderer.render(worldState, interactionState);
 
     if (dom.oscCanvas) {
       audio.getWaveformData(waveBuf);

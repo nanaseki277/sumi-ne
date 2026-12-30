@@ -2225,7 +2225,136 @@ input[type="range"]::-moz-range-thumb {
   #btn-demo-hint .dock-action-label {
     display: inline;
   }
+
+  .tutorial-coach {
+    bottom: calc(116px + env(safe-area-inset-bottom, 0px));
+    max-width: calc(100vw - 20px);
+    padding: 8px 12px;
+    gap: 8px;
+  }
+
+  .tutorial-sub {
+    display: none;
+  }
 }
+
+/* ==========================================================================
+   Interactive Onboarding Coach Bar (#tutorial-coach)
+   ========================================================================== */
+
+.tutorial-coach {
+  position: fixed;
+  left: 50%;
+  bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 26;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(680px, calc(100vw - 32px));
+  padding: 10px 14px 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--shadow-float);
+  color: var(--ink-primary);
+  pointer-events: auto;
+  transition: opacity 0.28s ease, transform 0.28s var(--ease-out);
+}
+
+.tutorial-coach.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 10px);
+}
+
+.tutorial-badge {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background-color: var(--cinnabar);
+  color: #FAF6EE;
+  font-family: var(--font-serif);
+  font-size: 0.75rem; /* 12px */
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  box-shadow: inset 0 0 0 1px rgba(250, 246, 238, 0.55);
+  white-space: nowrap;
+}
+
+.tutorial-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tutorial-text {
+  font-family: var(--font-serif);
+  font-size: 0.875rem; /* 14px */
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink-primary);
+}
+
+.tutorial-sub {
+  font-family: var(--font-sans);
+  font-size: 0.75rem; /* 12px */
+  line-height: 1.3;
+  color: var(--ink-secondary);
+}
+
+.tutorial-skip-btn {
+  flex: 0 0 auto;
+  padding: 5px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--border-hairline);
+  background: transparent;
+  color: var(--ink-secondary);
+  font-family: var(--font-sans);
+  font-size: 0.75rem; /* 12px */
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.tutorial-skip-btn:hover {
+  background: var(--surface-inset);
+  color: var(--ink-primary);
+  border-color: var(--border-strong);
+}
+
+@media (max-width: 820px) {
+  .tutorial-coach {
+    bottom: calc(114px + env(safe-area-inset-bottom, 0px));
+    max-width: calc(100vw - 24px);
+    padding: 8px 12px;
+    gap: 10px;
+  }
+
+  .tutorial-text {
+    font-size: 0.8125rem; /* 13px */
+  }
+}
+
+@media (max-width: 580px) {
+  .tutorial-coach {
+    bottom: calc(122px + env(safe-area-inset-bottom, 0px));
+    max-width: calc(100vw - 16px);
+    padding: 7px 10px;
+    gap: 8px;
+  }
+
+  .tutorial-sub {
+    display: none;
+  }
+}
+
 
 </style>
 </head>
@@ -2486,6 +2615,16 @@ input[type="range"]::-moz-range-thumb {
       </button>
     </div>
   </footer>
+
+  <!-- Interactive Onboarding Coach Bar -->
+  <div id="tutorial-coach" class="tutorial-coach is-hidden" role="status" aria-live="polite">
+    <span id="tutorial-badge" class="tutorial-badge">指引 1/2</span>
+    <div class="tutorial-copy">
+      <div id="tutorial-text" class="tutorial-text">按住畫布沿虛線拖曳，畫出「墨竹」導流露珠點亮風鈴燈</div>
+      <div id="tutorial-sub" class="tutorial-sub">Drag along the dashed guide to brush a Bamboo path toward the lantern</div>
+    </div>
+    <button type="button" id="btn-skip-tutorial" class="tutorial-skip-btn" aria-label="Dismiss guide">略過 · Skip</button>
+  </div>
 
   <!-- 6. Zen Sandbox Collapsible Floating Card -->
   <aside id="sandbox-panel" class="washi-surface is-hidden" aria-label="Zen Sound Garden Controls">
@@ -5240,7 +5379,7 @@ class SumiAudioEngine {
   // ============================================================================
 
   /**
-   * Begins continuous soft horsehair-on-washi friction texture (or golden tension hum for 'koto').
+   * Begins continuous tactile horsehair-on-washi friction texture + tool-specific harmonic resonance.
    */
   startBrush(tool = 'bamboo') {
     if (this._brush) {
@@ -5257,13 +5396,19 @@ class SumiAudioEngine {
 
     const frictionFilter = ctx.createBiquadFilter();
     frictionFilter.type = 'bandpass';
-    const baseCutoff = tool === 'wind' ? 880 : tool === 'koto' ? 1450 : 620;
+    const baseCutoff = tool === 'wind' ? 1050 : tool === 'koto' ? 1650 : 920;
     frictionFilter.frequency.setValueAtTime(baseCutoff, now);
-    frictionFilter.Q.setValueAtTime(tool === 'koto' ? 3.4 : 1.35, now);
+    frictionFilter.Q.setValueAtTime(tool === 'koto' ? 2.6 : tool === 'wind' ? 1.8 : 1.05, now);
+
+    // Subtle crisp paper-tooth shimmer layer so the brush reads clearly even on laptop/phone speakers
+    const bristleFilter = ctx.createBiquadFilter();
+    bristleFilter.type = 'highshelf';
+    bristleFilter.frequency.setValueAtTime(2200, now);
+    bristleFilter.gain.setValueAtTime(tool === 'wind' ? 5.5 : 4.0, now);
 
     const paperBody = ctx.createBiquadFilter();
     paperBody.type = 'lowpass';
-    paperBody.frequency.setValueAtTime(tool === 'wind' ? 3400 : 2400, now);
+    paperBody.frequency.setValueAtTime(tool === 'wind' ? 4200 : 3600, now);
 
     const frictionGain = ctx.createGain();
     frictionGain.gain.setValueAtTime(0.0001, now);
@@ -5271,50 +5416,104 @@ class SumiAudioEngine {
     const panner = this._createPanner(ctx, 0);
 
     noiseSrc.connect(frictionFilter);
-    frictionFilter.connect(paperBody);
+    frictionFilter.connect(bristleFilter);
+    bristleFilter.connect(paperBody);
     paperBody.connect(frictionGain);
     frictionGain.connect(panner);
     panner.connect(this.instrumentBus);
 
     const revSend = ctx.createGain();
-    revSend.gain.setValueAtTime(tool === 'koto' || tool === 'wind' ? 0.25 : 0.10, now);
+    revSend.gain.setValueAtTime(tool === 'koto' || tool === 'wind' ? 0.32 : 0.16, now);
     panner.connect(revSend);
     revSend.connect(this.reverbSend);
 
     noiseSrc.start(now, Math.random() * 1.5);
 
-    // Optional metallic silk-gold filament tension hum while stretching a 'koto' string
-    let tensionOsc = null;
-    let tensionGain = null;
-    if (tool === 'koto' || tool === 'bell') {
-      tensionOsc = ctx.createOscillator();
-      tensionOsc.type = 'sine';
-      tensionOsc.frequency.setValueAtTime(293.66, now);
+    // Tool-specific tonal filament / breath / bronze resonance while drawing
+    const tensionOsc = ctx.createOscillator();
+    tensionOsc.type = tool === 'koto' ? 'triangle' : tool === 'bell' ? 'sine' : 'sine';
+    tensionOsc.frequency.setValueAtTime(293.66, now);
 
-      tensionGain = ctx.createGain();
-      tensionGain.gain.setValueAtTime(0.0001, now);
+    const tensionFilter = ctx.createBiquadFilter();
+    tensionFilter.type = 'lowpass';
+    tensionFilter.frequency.setValueAtTime(tool === 'koto' ? 1800 : 1100, now);
 
-      tensionOsc.connect(tensionGain);
-      tensionGain.connect(panner);
-      tensionOsc.start(now);
-    }
+    const tensionGain = ctx.createGain();
+    tensionGain.gain.setValueAtTime(0.0001, now);
+
+    tensionOsc.connect(tensionFilter);
+    tensionFilter.connect(tensionGain);
+    tensionGain.connect(panner);
+    tensionOsc.start(now);
 
     this._brush = {
       tool,
       noiseSrc,
       frictionFilter,
+      bristleFilter,
       paperBody,
       frictionGain,
       panner,
       revSend,
       tensionOsc,
+      tensionFilter,
       tensionGain,
+      lastNoteName: null,
+      lastStepTime: 0,
     };
   }
 
   /**
-   * Updates brush filter cutoff, pan, pitch resonance, and speed-tracked gain.
-   * Schedules an automatic Web Audio decay 55ms ahead so pausing the pointer mid-stroke fades silently!
+   * Delicate musical scale-step shimmer when a drawn stroke crosses into a new pitch note.
+   */
+  _playBrushPitchTick(tool, freq, speed, pan) {
+    if (!this._canScheduleAudio()) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const panner = this._createPanner(ctx, pan);
+
+    const isKoto = tool === 'koto';
+    const isWind = tool === 'wind';
+    const isBell = tool === 'bell';
+
+    osc.type = isKoto ? 'triangle' : 'sine';
+    // Gentle octave-up crystalline harmonic for koto/wind, warm fundamental for bamboo/bell
+    const targetFreq = clamp(isKoto || isWind ? freq * 2 : freq, 140, 3200);
+    osc.frequency.setValueAtTime(targetFreq, now);
+    if (isWind) {
+      osc.frequency.exponentialRampToValueAtTime(clamp(targetFreq * 1.03, 140, 3400), now + 0.14);
+    }
+
+    const peak = (isKoto ? 0.085 : isBell ? 0.095 : isWind ? 0.065 : 0.075) * (0.65 + speed * 0.45);
+    const decay = isBell ? 0.28 : isKoto ? 0.20 : isWind ? 0.22 : 0.13;
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(peak, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + decay);
+
+    const revSend = ctx.createGain();
+    revSend.gain.setValueAtTime(isWind || isBell ? 0.42 : 0.28, now);
+
+    osc.connect(gain);
+    gain.connect(panner);
+    panner.connect(this.instrumentBus);
+    panner.connect(revSend);
+    revSend.connect(this.reverbSend);
+
+    osc.start(now);
+    osc.stop(now + decay + 0.02);
+    osc.onended = () => {
+      for (const n of [osc, gain, panner, revSend]) {
+        try { n.disconnect(); } catch (_) {}
+      }
+    };
+  }
+
+  /**
+   * Updates brush filter cutoff, pan, pitch resonance, speed-tracked gain, and musical pitch-step chimes.
+   * Schedules an automatic Web Audio decay 70ms ahead so pausing the pointer mid-stroke fades silently!
    */
   updateBrush(speedNorm, xNorm = 0.5, pitchNorm = 0.5) {
     if (!this._brush || !this._initialized || !this.ctx) return;
@@ -5334,38 +5533,53 @@ class SumiAudioEngine {
     let cutoff;
     let targetGain;
     if (b.tool === 'koto') {
-      cutoff = 950 + speed * 2100 + pNorm * 500;
-      targetGain = 0.008 + Math.pow(speed, 0.75) * 0.048;
+      cutoff = 1150 + speed * 2400 + pNorm * 650;
+      targetGain = 0.045 + Math.pow(speed, 0.65) * 0.16;
     } else if (b.tool === 'wind') {
-      cutoff = 620 + speed * 2400 + pNorm * 350;
-      targetGain = 0.006 + Math.pow(speed, 0.7) * 0.068;
+      cutoff = 760 + speed * 2800 + pNorm * 480;
+      targetGain = 0.065 + Math.pow(speed, 0.62) * 0.28;
+    } else if (b.tool === 'bell') {
+      cutoff = 520 + speed * 1650 + pNorm * 320;
+      targetGain = 0.04 + Math.pow(speed, 0.68) * 0.16;
     } else {
-      // 'bamboo', 'bell', 'erase': tactile horsehair-on-washi bristle friction
-      cutoff = 420 + speed * 1950 + pNorm * 260;
-      targetGain = 0.005 + Math.pow(speed, 0.72) * 0.082;
+      // 'bamboo' / 'erase': clearly audible horsehair-on-washi bristle friction
+      cutoff = 620 + speed * 2450 + pNorm * 420;
+      targetGain = 0.065 + Math.pow(speed, 0.62) * 0.27;
     }
 
-    if (speed < 0.015) {
+    if (speed < 0.012) {
       targetGain = 0.0001;
     }
 
     b.frictionFilter.frequency.cancelScheduledValues(now);
-    b.frictionFilter.frequency.setTargetAtTime(cutoff, now, 0.022);
+    b.frictionFilter.frequency.setTargetAtTime(cutoff, now, 0.02);
 
     b.frictionGain.gain.cancelScheduledValues(now);
-    b.frictionGain.gain.setTargetAtTime(targetGain, now, 0.018);
+    b.frictionGain.gain.setTargetAtTime(targetGain, now, 0.016);
     // Automatic pause decay on the C++ audio timeline if pointer stops moving
-    b.frictionGain.gain.setTargetAtTime(0.0001, now + 0.055, 0.042);
+    b.frictionGain.gain.setTargetAtTime(0.0001, now + 0.07, 0.048);
+
+    const { noteName, freq } = this.getPitchGlyph(pNorm);
 
     if (b.tensionOsc && b.tensionGain) {
-      const { freq } = this.getPitchGlyph(pNorm);
       b.tensionOsc.frequency.cancelScheduledValues(now);
-      b.tensionOsc.frequency.setTargetAtTime(freq, now, 0.028);
+      b.tensionOsc.frequency.setTargetAtTime(freq, now, 0.025);
 
-      const humLevel = speed > 0.01 ? 0.008 + speed * 0.024 : 0.003;
+      const baseHum = b.tool === 'koto' ? 0.045 : b.tool === 'bell' ? 0.055 : b.tool === 'wind' ? 0.028 : 0.018;
+      const humLevel = speed > 0.012 ? baseHum + speed * (b.tool === 'koto' ? 0.065 : 0.042) : 0.0001;
       b.tensionGain.gain.cancelScheduledValues(now);
-      b.tensionGain.gain.setTargetAtTime(humLevel, now, 0.025);
-      b.tensionGain.gain.setTargetAtTime(0.0001, now + 0.08, 0.06);
+      b.tensionGain.gain.setTargetAtTime(humLevel, now, 0.022);
+      b.tensionGain.gain.setTargetAtTime(0.0001, now + 0.085, 0.055);
+    }
+
+    // Musical scale-step glissando chime whenever stroke length crosses into a new note
+    if (noteName !== b.lastNoteName) {
+      const elapsed = now - b.lastStepTime;
+      if (b.lastNoteName !== null && elapsed >= 0.068 && speed > 0.02) {
+        this._playBrushPitchTick(b.tool, freq, speed, pan);
+        b.lastStepTime = now;
+      }
+      b.lastNoteName = noteName;
     }
   }
 
@@ -5382,13 +5596,13 @@ class SumiAudioEngine {
 
     try {
       b.frictionGain.gain.cancelScheduledValues(now);
-      b.frictionGain.gain.setTargetAtTime(0.0001, now, 0.016);
+      b.frictionGain.gain.setTargetAtTime(0.0001, now, 0.018);
       if (b.tensionGain) {
         b.tensionGain.gain.cancelScheduledValues(now);
-        b.tensionGain.gain.setTargetAtTime(0.0001, now, 0.016);
+        b.tensionGain.gain.setTargetAtTime(0.0001, now, 0.018);
       }
 
-      const stopAt = now + 0.085;
+      const stopAt = now + 0.09;
       b.noiseSrc.stop(stopAt);
       if (b.tensionOsc) {
         b.tensionOsc.stop(stopAt);
@@ -5398,11 +5612,13 @@ class SumiAudioEngine {
         for (const n of [
           b.noiseSrc,
           b.frictionFilter,
+          b.bristleFilter,
           b.paperBody,
           b.frictionGain,
           b.panner,
           b.revSend,
           b.tensionOsc,
+          b.tensionFilter,
           b.tensionGain,
         ]) {
           if (n) {
@@ -9788,8 +10004,212 @@ class SumiRenderer {
     }
   }
 
+  _drawTutorialGuide(ctx, pal, guide, clock) {
+    if (!guide) return;
+    const stroke = guide.stroke;
+    const strokeColor =
+      stroke && stroke.type === 'koto'
+        ? pal.goldPrimary
+        : stroke && stroke.type === 'wind'
+          ? pal.windPrimary
+          : stroke && stroke.type === 'bell'
+            ? pal.cinnabar
+            : pal.goldPrimary;
+
+    ctx.save();
+
+    // 1. Animated dashed tracing guide path (or bell seal target ring)
+    if (stroke && Array.isArray(stroke.points) && stroke.points.length > 0) {
+      const pts = stroke.points;
+      if (stroke.type === 'bell') {
+        const p0 = pts[0];
+        const r = Number.isFinite(stroke.radius) ? stroke.radius : 36;
+        const pulse = 0.5 + 0.5 * Math.sin(clock * 3.2);
+
+        ctx.save();
+        ctx.translate(p0.x, p0.y);
+        ctx.globalAlpha = 0.35 + pulse * 0.25;
+        ctx.setLineDash([7, 6]);
+        ctx.lineDashOffset = -clock * 22;
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, r + pulse * 6, 0, _SR.TAU);
+        ctx.stroke();
+
+        ctx.setLineDash([]);
+        ctx.fillStyle = strokeColor;
+        ctx.globalAlpha = 0.14 + pulse * 0.12;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.85, 0, _SR.TAU);
+        ctx.fill();
+
+        ctx.globalAlpha = 0.85;
+        ctx.font = '600 13px "Hiragino Mincho ProN", "Noto Serif CJK JP", "Songti SC", serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = pal.inkCore;
+        ctx.fillText('點此落印', 0, r + 20);
+        ctx.restore();
+      } else if (pts.length >= 2) {
+        // Compute cumulative arc lengths for smooth gliding brush-tip orb
+        const segLens = [0];
+        let totalLen = 0;
+        for (let i = 1; i < pts.length; i++) {
+          totalLen += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+          segLens.push(totalLen);
+        }
+
+        const sampleAt = (u) => {
+          const target = _SR.clamp(u, 0, 1) * totalLen;
+          for (let i = 1; i < segLens.length; i++) {
+            if (target <= segLens[i] || i === segLens.length - 1) {
+              const span = Math.max(1e-4, segLens[i] - segLens[i - 1]);
+              const f = _SR.clamp((target - segLens[i - 1]) / span, 0, 1);
+              return {
+                x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * f,
+                y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * f,
+              };
+            }
+          }
+          return pts[pts.length - 1];
+        };
+
+        // Soft glowing underlay along the guide curve
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.globalAlpha = 0.16;
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = 14;
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.stroke();
+
+        // Animated dashed calligraphy tracing line
+        ctx.globalAlpha = 0.72;
+        ctx.setLineDash([10, 8]);
+        ctx.lineDashOffset = -clock * 32;
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Start & End anchor rings
+        const pStart = pts[0];
+        const pEnd = pts[pts.length - 1];
+        for (const [pt, label] of [
+          [pStart, '起筆'],
+          [pEnd, '收筆'],
+        ]) {
+          ctx.globalAlpha = 0.82;
+          ctx.fillStyle = pal.bgMid;
+          ctx.strokeStyle = strokeColor;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 6, 0, _SR.TAU);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.font = '600 12px "Hiragino Mincho ProN", "Noto Serif CJK JP", "Songti SC", serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'bottom';
+          ctx.fillStyle = pal.inkCore;
+          ctx.globalAlpha = 0.78;
+          ctx.fillText(label, pt.x, pt.y - 11);
+        }
+
+        // Gliding luminous brush-tip indicator looping smoothly along the guide
+        const cycle = (clock * 0.48) % 1.25;
+        const progress = _SR.clamp(cycle / 0.92, 0, 1);
+        const orbAlpha = cycle <= 0.92 ? Math.sin(progress * Math.PI) : 0;
+        if (orbAlpha > 0.02) {
+          const head = sampleAt(progress);
+          const orbR = 11 + (1 - orbAlpha) * 5;
+          const grad = ctx.createRadialGradient(head.x, head.y, 2, head.x, head.y, orbR * 2.2);
+          grad.addColorStop(0, pal.cinnabar);
+          grad.addColorStop(0.45, strokeColor);
+          grad.addColorStop(1, 'rgba(0,0,0,0)');
+
+          ctx.globalAlpha = orbAlpha * 0.85;
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(head.x, head.y, orbR * 2.2, 0, _SR.TAU);
+          ctx.fill();
+
+          ctx.globalAlpha = orbAlpha * 0.95;
+          ctx.fillStyle = '#FAF6EE';
+          ctx.strokeStyle = pal.cinnabar;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(head.x, head.y, 5.5, 0, _SR.TAU);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    // 2. Diegetic world callout labels (e.g., Chapter 1 Spout, Dry Stone, Lantern)
+    if (Array.isArray(guide.callouts) && guide.callouts.length > 0) {
+      const isUrushi = this.theme === 'urushi';
+      const pillBg = isUrushi ? 'rgba(20, 24, 30, 0.82)' : 'rgba(250, 246, 238, 0.88)';
+      const pillBorder = isUrushi ? 'rgba(234, 185, 92, 0.38)' : 'rgba(120, 96, 62, 0.32)';
+
+      for (let i = 0; i < guide.callouts.length; i++) {
+        const c = guide.callouts[i];
+        const lx = c.x + (c.dx || 0);
+        const ly = c.y + (c.dy || 0);
+
+        ctx.save();
+        // Delicate hairline leader from element to label
+        ctx.strokeStyle = pillBorder;
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(c.x, c.y);
+        ctx.lineTo(lx, ly);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.font = '600 13px "Hiragino Mincho ProN", "Noto Serif CJK JP", "Songti SC", serif';
+        const textW = ctx.measureText(c.title).width;
+        const padX = 10;
+        const boxW = textW + padX * 2;
+        const boxH = 26;
+        const bx = lx - boxW * 0.5;
+        const by = ly - boxH * 0.5;
+
+        ctx.fillStyle = pillBg;
+        ctx.strokeStyle = pillBorder;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, boxW, boxH, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = pal.inkCore;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(c.title, lx, ly + 0.5);
+        ctx.restore();
+      }
+    }
+
+    ctx.restore();
+  }
+
   _drawInteractionOverlay(ctx, pal, ui, clock) {
     if (!ui) return;
+
+    // 0. Diegetic onboarding ghost stroke & Chapter 1 world callouts
+    if (ui.tutorialGuide && !ui.draftStroke) {
+      this._drawTutorialGuide(ctx, pal, ui.tutorialGuide, clock);
+    }
 
     // 1. Draft stroke artistic preview + floating pitch & ink-cost badge
     const draft = ui.draftStroke;
@@ -10188,6 +10608,11 @@ function initSumiNeApp() {
     btnVictorySandbox: document.getElementById('btn-victory-sandbox'),
     helpModal: document.getElementById('help-modal'),
     btnCloseHelp: document.getElementById('btn-close-help'),
+    tutorialCoach: document.getElementById('tutorial-coach'),
+    tutorialBadge: document.getElementById('tutorial-badge'),
+    tutorialText: document.getElementById('tutorial-text'),
+    tutorialSub: document.getElementById('tutorial-sub'),
+    btnSkipTutorial: document.getElementById('btn-skip-tutorial'),
   };
 
   const toolButtons = Array.from(document.querySelectorAll('.tool-btn'));
@@ -10207,6 +10632,15 @@ function initSumiNeApp() {
   let isMuted = false;
   let ambientActive = dom.btnAmbient ? dom.btnAmbient.classList.contains('is-active') || true : true;
   let audioUnlocked = false;
+  let tutorialDismissed = (() => {
+    try {
+      return window.localStorage.getItem('sumi_ne_tutorial_v1') === 'dismissed';
+    } catch (_) {
+      return false;
+    }
+  })();
+  let lastTutorialKey = '';
+  let sandboxUserEdited = false;
 
   // Pointer & drawing interaction state
   let activePointerId = null;
@@ -10659,13 +11093,13 @@ function initSumiNeApp() {
     const pitchNorm = Number.isFinite(stroke.pitchNorm) ? stroke.pitchNorm : 0.5;
 
     if (stroke.type === 'bamboo') {
-      audio.playBamboo(pitchNorm, 0.24, pan);
+      audio.playBamboo(pitchNorm, 0.42, pan);
     } else if (stroke.type === 'koto') {
-      audio.playKoto(pitchNorm, 0.28, pan);
+      audio.playKoto(pitchNorm, 0.45, pan);
     } else if (stroke.type === 'wind') {
-      audio.playWindSwell(pitchNorm, 0.22, pan);
+      audio.playWindSwell(pitchNorm, 0.38, pan);
     } else if (stroke.type === 'bell') {
-      audio.playBell(pitchNorm, 0.28, pan);
+      audio.playBell(pitchNorm, 0.44, pan);
     }
   }
 
@@ -10930,13 +11364,17 @@ function initSumiNeApp() {
       pointerMode = 'draw_path';
       rawPathPoints = [{ x: wx, y: wy }];
       audio.startBrush(activeTool);
-      updatePathDraft(wx, wy);
+      const { pitchNorm } = updatePathDraft(wx, wy);
+      audio.updateBrush(0.28, clamp(wx / WORLD_WIDTH, 0, 1), pitchNorm);
+      if (currentMode === 'sandbox') sandboxUserEdited = true;
     } else if (activeTool === 'koto') {
       pointerMode = 'draw_koto';
       startPt = { x: wx, y: wy };
       currentPt = { x: wx, y: wy };
       audio.startBrush('koto');
-      updateKotoDraft(wx, wy);
+      const { pitchNorm } = updateKotoDraft(wx, wy);
+      audio.updateBrush(0.28, clamp(wx / WORLD_WIDTH, 0, 1), pitchNorm);
+      if (currentMode === 'sandbox') sandboxUserEdited = true;
     } else if (activeTool === 'bell') {
       pointerMode = 'draw_bell';
       startPt = { x: wx, y: wy };
@@ -10944,7 +11382,8 @@ function initSumiNeApp() {
       bellDragged = false;
       audio.startBrush('bell');
       const { pitchNorm } = updateBellDraft(bellRadius);
-      audio.updateBrush(0.25, clamp(wx / WORLD_WIDTH, 0, 1), pitchNorm);
+      audio.updateBrush(0.28, clamp(wx / WORLD_WIDTH, 0, 1), pitchNorm);
+      if (currentMode === 'sandbox') sandboxUserEdited = true;
     }
   });
 
@@ -11478,6 +11917,144 @@ function initSumiNeApp() {
   // Main 60fps Simulation & Render Loop
   let lastFrameTime = performance.now();
 
+  if (dom.btnSkipTutorial) {
+    dom.btnSkipTutorial.addEventListener('click', () => {
+      tutorialDismissed = true;
+      try {
+        window.localStorage.setItem('sumi_ne_tutorial_v1', 'dismissed');
+      } catch (_) {
+        // Ignore storage errors
+      }
+      setHidden(dom.tutorialCoach, true);
+      if (audioUnlocked && !isMuted) {
+        audio.playUiClick('tap');
+      }
+    });
+  }
+
+  function computeOnboardingState(ws, introVisible) {
+    const anyModal =
+      introVisible ||
+      isOverlayOpen(dom.chapterDrawer) ||
+      isOverlayOpen(dom.victoryModal) ||
+      isOverlayOpen(dom.helpModal);
+
+    if (tutorialDismissed || anyModal || demoDrawing || !ws || ws.levelWon) {
+      return { key: 'hidden', guide: null, coach: null };
+    }
+
+    const strokes = Array.isArray(ws.strokes) ? ws.strokes : [];
+
+    if (currentMode === 'journey') {
+      const level = LEVELS[currentLevelIndex];
+      if (!level) return { key: 'hidden', guide: null, coach: null };
+
+      if (level.id === 1) {
+        if (strokes.length === 0) {
+          const demo0 = Array.isArray(level.demoSolution) ? level.demoSolution[0] : null;
+          const em = Array.isArray(level.emitters) ? level.emitters[0] : null;
+          const ln = Array.isArray(level.lanterns) ? level.lanterns[0] : null;
+          const st = Array.isArray(level.stones) ? level.stones[0] : null;
+          const callouts = [];
+          if (em) callouts.push({ x: em.x, y: em.y, dx: 112, dy: -22, title: '露泉 · 水珠落下' });
+          if (st) callouts.push({ x: st.x, y: st.y, dx: -110, dy: 28, title: '乾墨石 · 碰觸吸收' });
+          if (ln) callouts.push({ x: ln.x, y: ln.y, dx: 118, dy: -36, title: '風鈴燈 · 引露點亮' });
+
+          return {
+            key: 'j1_step1',
+            guide: { stroke: demo0, callouts },
+            coach: {
+              badge: '指引 1/2',
+              text: '按住畫布沿虛線拖曳，畫出「墨竹」將落下的露珠彈向風鈴燈',
+              sub: 'Drag along the dashed guide to brush a Bamboo path toward the lantern',
+            },
+          };
+        }
+
+        return {
+          key: 'j1_step2',
+          guide: null,
+          coach: {
+            badge: '指引 2/2',
+            text: '很好！觀察露珠彈入風鈴燈 — 畫錯可按右鍵或點「拭墨」擦除，筆畫越短音越高',
+            sub: 'Watch pearls light the lantern — right-click or use Erase to refine; shorter strokes play higher notes',
+          },
+        };
+      }
+
+      // First-time intro for newly unlocked instruments in Chapters 2, 3, 4 (while canvas has 0 strokes)
+      if (strokes.length === 0 && (level.id === 2 || level.id === 3 || level.id === 4)) {
+        const demo0 = Array.isArray(level.demoSolution) ? level.demoSolution[0] : null;
+        if (level.id === 2) {
+          return {
+            key: 'j2_koto',
+            guide: { stroke: demo0, callouts: [] },
+            coach: {
+              badge: '新樂器 · 金繕',
+              text: '底部選擇「金繕」，沿虛線拉出一條繃緊金弦，把露珠高高彈過石柱',
+              sub: 'Select Koto (2) and stretch a taut golden string to vault pearls over the stone pillar',
+            },
+          };
+        }
+        if (level.id === 3) {
+          return {
+            key: 'j3_wind',
+            guide: { stroke: demo0, callouts: [] },
+            coach: {
+              badge: '新樂器 · 青嵐',
+              text: '底部選擇「青嵐」，沿虛線由下往上揮出風帶，逆重力托起露珠越過山脊',
+              sub: 'Select Wind (3) and sweep upward along the guide to lift pearls over the stone ridge',
+            },
+          };
+        }
+        if (level.id === 4) {
+          return {
+            key: 'j4_bell',
+            guide: { stroke: demo0, callouts: [] },
+            coach: {
+              badge: '新樂器 · 朱印',
+              text: '底部選擇「朱印」，點擊或拖曳大小落印，將落下的露珠四向彈射至燈籠',
+              sub: 'Select Bell (4) and click or drag at the mark to stamp a resonant bumper seal',
+            },
+          };
+        }
+      }
+
+      return { key: 'hidden', guide: null, coach: null };
+    }
+
+    // Sandbox gentle one-line welcome before user draws
+    if (currentMode === 'sandbox' && !sandboxUserEdited) {
+      return {
+        key: 'sandbox_intro',
+        guide: null,
+        coach: {
+          badge: '自在庭園',
+          text: '可直接畫出新樂器參與合奏，或在右上角切換音階與 3 座自動音樂雕塑',
+          sub: 'Brush freely to join the ensemble, or switch scales & kinetic sculptures in the panel',
+        },
+      };
+    }
+
+    return { key: 'hidden', guide: null, coach: null };
+  }
+
+  function syncTutorialCoachDom(onboarding) {
+    if (!dom.tutorialCoach) return;
+    if (onboarding.key === lastTutorialKey) return;
+    lastTutorialKey = onboarding.key;
+
+    if (!onboarding.coach) {
+      setHidden(dom.tutorialCoach, true);
+      return;
+    }
+
+    if (dom.tutorialBadge) dom.tutorialBadge.textContent = onboarding.coach.badge;
+    if (dom.tutorialText) dom.tutorialText.textContent = onboarding.coach.text;
+    if (dom.tutorialSub) dom.tutorialSub.textContent = onboarding.coach.sub;
+    setHidden(dom.tutorialCoach, false);
+  }
+
   function tick(now) {
     const dt = clamp((now - lastFrameTime) / 1000, 0.001, 0.033);
     lastFrameTime = now;
@@ -11511,14 +12088,19 @@ function initSumiNeApp() {
       }
     }
 
+    const worldState = world.getState();
+    const onboarding = computeOnboardingState(worldState, introVisible);
+    syncTutorialCoachDom(onboarding);
+
     const interactionState = {
       activeTool: pointerMode === 'erase' ? 'erase' : activeTool,
       draftStroke,
       hoverWorld,
       paused: isPaused,
+      tutorialGuide: onboarding.guide,
     };
 
-    renderer.render(world.getState(), interactionState);
+    renderer.render(worldState, interactionState);
 
     if (dom.oscCanvas) {
       audio.getWaveformData(waveBuf);

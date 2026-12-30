@@ -1693,7 +1693,7 @@ export class SumiAudioEngine {
   // ============================================================================
 
   /**
-   * Begins continuous soft horsehair-on-washi friction texture (or golden tension hum for 'koto').
+   * Begins continuous tactile horsehair-on-washi friction texture + tool-specific harmonic resonance.
    */
   startBrush(tool = 'bamboo') {
     if (this._brush) {
@@ -1710,13 +1710,19 @@ export class SumiAudioEngine {
 
     const frictionFilter = ctx.createBiquadFilter();
     frictionFilter.type = 'bandpass';
-    const baseCutoff = tool === 'wind' ? 880 : tool === 'koto' ? 1450 : 620;
+    const baseCutoff = tool === 'wind' ? 1050 : tool === 'koto' ? 1650 : 920;
     frictionFilter.frequency.setValueAtTime(baseCutoff, now);
-    frictionFilter.Q.setValueAtTime(tool === 'koto' ? 3.4 : 1.35, now);
+    frictionFilter.Q.setValueAtTime(tool === 'koto' ? 2.6 : tool === 'wind' ? 1.8 : 1.05, now);
+
+    // Subtle crisp paper-tooth shimmer layer so the brush reads clearly even on laptop/phone speakers
+    const bristleFilter = ctx.createBiquadFilter();
+    bristleFilter.type = 'highshelf';
+    bristleFilter.frequency.setValueAtTime(2200, now);
+    bristleFilter.gain.setValueAtTime(tool === 'wind' ? 5.5 : 4.0, now);
 
     const paperBody = ctx.createBiquadFilter();
     paperBody.type = 'lowpass';
-    paperBody.frequency.setValueAtTime(tool === 'wind' ? 3400 : 2400, now);
+    paperBody.frequency.setValueAtTime(tool === 'wind' ? 4200 : 3600, now);
 
     const frictionGain = ctx.createGain();
     frictionGain.gain.setValueAtTime(0.0001, now);
@@ -1724,50 +1730,104 @@ export class SumiAudioEngine {
     const panner = this._createPanner(ctx, 0);
 
     noiseSrc.connect(frictionFilter);
-    frictionFilter.connect(paperBody);
+    frictionFilter.connect(bristleFilter);
+    bristleFilter.connect(paperBody);
     paperBody.connect(frictionGain);
     frictionGain.connect(panner);
     panner.connect(this.instrumentBus);
 
     const revSend = ctx.createGain();
-    revSend.gain.setValueAtTime(tool === 'koto' || tool === 'wind' ? 0.25 : 0.10, now);
+    revSend.gain.setValueAtTime(tool === 'koto' || tool === 'wind' ? 0.32 : 0.16, now);
     panner.connect(revSend);
     revSend.connect(this.reverbSend);
 
     noiseSrc.start(now, Math.random() * 1.5);
 
-    // Optional metallic silk-gold filament tension hum while stretching a 'koto' string
-    let tensionOsc = null;
-    let tensionGain = null;
-    if (tool === 'koto' || tool === 'bell') {
-      tensionOsc = ctx.createOscillator();
-      tensionOsc.type = 'sine';
-      tensionOsc.frequency.setValueAtTime(293.66, now);
+    // Tool-specific tonal filament / breath / bronze resonance while drawing
+    const tensionOsc = ctx.createOscillator();
+    tensionOsc.type = tool === 'koto' ? 'triangle' : tool === 'bell' ? 'sine' : 'sine';
+    tensionOsc.frequency.setValueAtTime(293.66, now);
 
-      tensionGain = ctx.createGain();
-      tensionGain.gain.setValueAtTime(0.0001, now);
+    const tensionFilter = ctx.createBiquadFilter();
+    tensionFilter.type = 'lowpass';
+    tensionFilter.frequency.setValueAtTime(tool === 'koto' ? 1800 : 1100, now);
 
-      tensionOsc.connect(tensionGain);
-      tensionGain.connect(panner);
-      tensionOsc.start(now);
-    }
+    const tensionGain = ctx.createGain();
+    tensionGain.gain.setValueAtTime(0.0001, now);
+
+    tensionOsc.connect(tensionFilter);
+    tensionFilter.connect(tensionGain);
+    tensionGain.connect(panner);
+    tensionOsc.start(now);
 
     this._brush = {
       tool,
       noiseSrc,
       frictionFilter,
+      bristleFilter,
       paperBody,
       frictionGain,
       panner,
       revSend,
       tensionOsc,
+      tensionFilter,
       tensionGain,
+      lastNoteName: null,
+      lastStepTime: 0,
     };
   }
 
   /**
-   * Updates brush filter cutoff, pan, pitch resonance, and speed-tracked gain.
-   * Schedules an automatic Web Audio decay 55ms ahead so pausing the pointer mid-stroke fades silently!
+   * Delicate musical scale-step shimmer when a drawn stroke crosses into a new pitch note.
+   */
+  _playBrushPitchTick(tool, freq, speed, pan) {
+    if (!this._canScheduleAudio()) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const panner = this._createPanner(ctx, pan);
+
+    const isKoto = tool === 'koto';
+    const isWind = tool === 'wind';
+    const isBell = tool === 'bell';
+
+    osc.type = isKoto ? 'triangle' : 'sine';
+    // Gentle octave-up crystalline harmonic for koto/wind, warm fundamental for bamboo/bell
+    const targetFreq = clamp(isKoto || isWind ? freq * 2 : freq, 140, 3200);
+    osc.frequency.setValueAtTime(targetFreq, now);
+    if (isWind) {
+      osc.frequency.exponentialRampToValueAtTime(clamp(targetFreq * 1.03, 140, 3400), now + 0.14);
+    }
+
+    const peak = (isKoto ? 0.085 : isBell ? 0.095 : isWind ? 0.065 : 0.075) * (0.65 + speed * 0.45);
+    const decay = isBell ? 0.28 : isKoto ? 0.20 : isWind ? 0.22 : 0.13;
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(peak, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + decay);
+
+    const revSend = ctx.createGain();
+    revSend.gain.setValueAtTime(isWind || isBell ? 0.42 : 0.28, now);
+
+    osc.connect(gain);
+    gain.connect(panner);
+    panner.connect(this.instrumentBus);
+    panner.connect(revSend);
+    revSend.connect(this.reverbSend);
+
+    osc.start(now);
+    osc.stop(now + decay + 0.02);
+    osc.onended = () => {
+      for (const n of [osc, gain, panner, revSend]) {
+        try { n.disconnect(); } catch (_) {}
+      }
+    };
+  }
+
+  /**
+   * Updates brush filter cutoff, pan, pitch resonance, speed-tracked gain, and musical pitch-step chimes.
+   * Schedules an automatic Web Audio decay 70ms ahead so pausing the pointer mid-stroke fades silently!
    */
   updateBrush(speedNorm, xNorm = 0.5, pitchNorm = 0.5) {
     if (!this._brush || !this._initialized || !this.ctx) return;
@@ -1787,38 +1847,53 @@ export class SumiAudioEngine {
     let cutoff;
     let targetGain;
     if (b.tool === 'koto') {
-      cutoff = 950 + speed * 2100 + pNorm * 500;
-      targetGain = 0.008 + Math.pow(speed, 0.75) * 0.048;
+      cutoff = 1150 + speed * 2400 + pNorm * 650;
+      targetGain = 0.045 + Math.pow(speed, 0.65) * 0.16;
     } else if (b.tool === 'wind') {
-      cutoff = 620 + speed * 2400 + pNorm * 350;
-      targetGain = 0.006 + Math.pow(speed, 0.7) * 0.068;
+      cutoff = 760 + speed * 2800 + pNorm * 480;
+      targetGain = 0.065 + Math.pow(speed, 0.62) * 0.28;
+    } else if (b.tool === 'bell') {
+      cutoff = 520 + speed * 1650 + pNorm * 320;
+      targetGain = 0.04 + Math.pow(speed, 0.68) * 0.16;
     } else {
-      // 'bamboo', 'bell', 'erase': tactile horsehair-on-washi bristle friction
-      cutoff = 420 + speed * 1950 + pNorm * 260;
-      targetGain = 0.005 + Math.pow(speed, 0.72) * 0.082;
+      // 'bamboo' / 'erase': clearly audible horsehair-on-washi bristle friction
+      cutoff = 620 + speed * 2450 + pNorm * 420;
+      targetGain = 0.065 + Math.pow(speed, 0.62) * 0.27;
     }
 
-    if (speed < 0.015) {
+    if (speed < 0.012) {
       targetGain = 0.0001;
     }
 
     b.frictionFilter.frequency.cancelScheduledValues(now);
-    b.frictionFilter.frequency.setTargetAtTime(cutoff, now, 0.022);
+    b.frictionFilter.frequency.setTargetAtTime(cutoff, now, 0.02);
 
     b.frictionGain.gain.cancelScheduledValues(now);
-    b.frictionGain.gain.setTargetAtTime(targetGain, now, 0.018);
+    b.frictionGain.gain.setTargetAtTime(targetGain, now, 0.016);
     // Automatic pause decay on the C++ audio timeline if pointer stops moving
-    b.frictionGain.gain.setTargetAtTime(0.0001, now + 0.055, 0.042);
+    b.frictionGain.gain.setTargetAtTime(0.0001, now + 0.07, 0.048);
+
+    const { noteName, freq } = this.getPitchGlyph(pNorm);
 
     if (b.tensionOsc && b.tensionGain) {
-      const { freq } = this.getPitchGlyph(pNorm);
       b.tensionOsc.frequency.cancelScheduledValues(now);
-      b.tensionOsc.frequency.setTargetAtTime(freq, now, 0.028);
+      b.tensionOsc.frequency.setTargetAtTime(freq, now, 0.025);
 
-      const humLevel = speed > 0.01 ? 0.008 + speed * 0.024 : 0.003;
+      const baseHum = b.tool === 'koto' ? 0.045 : b.tool === 'bell' ? 0.055 : b.tool === 'wind' ? 0.028 : 0.018;
+      const humLevel = speed > 0.012 ? baseHum + speed * (b.tool === 'koto' ? 0.065 : 0.042) : 0.0001;
       b.tensionGain.gain.cancelScheduledValues(now);
-      b.tensionGain.gain.setTargetAtTime(humLevel, now, 0.025);
-      b.tensionGain.gain.setTargetAtTime(0.0001, now + 0.08, 0.06);
+      b.tensionGain.gain.setTargetAtTime(humLevel, now, 0.022);
+      b.tensionGain.gain.setTargetAtTime(0.0001, now + 0.085, 0.055);
+    }
+
+    // Musical scale-step glissando chime whenever stroke length crosses into a new note
+    if (noteName !== b.lastNoteName) {
+      const elapsed = now - b.lastStepTime;
+      if (b.lastNoteName !== null && elapsed >= 0.068 && speed > 0.02) {
+        this._playBrushPitchTick(b.tool, freq, speed, pan);
+        b.lastStepTime = now;
+      }
+      b.lastNoteName = noteName;
     }
   }
 
@@ -1835,13 +1910,13 @@ export class SumiAudioEngine {
 
     try {
       b.frictionGain.gain.cancelScheduledValues(now);
-      b.frictionGain.gain.setTargetAtTime(0.0001, now, 0.016);
+      b.frictionGain.gain.setTargetAtTime(0.0001, now, 0.018);
       if (b.tensionGain) {
         b.tensionGain.gain.cancelScheduledValues(now);
-        b.tensionGain.gain.setTargetAtTime(0.0001, now, 0.016);
+        b.tensionGain.gain.setTargetAtTime(0.0001, now, 0.018);
       }
 
-      const stopAt = now + 0.085;
+      const stopAt = now + 0.09;
       b.noiseSrc.stop(stopAt);
       if (b.tensionOsc) {
         b.tensionOsc.stop(stopAt);
@@ -1851,11 +1926,13 @@ export class SumiAudioEngine {
         for (const n of [
           b.noiseSrc,
           b.frictionFilter,
+          b.bristleFilter,
           b.paperBody,
           b.frictionGain,
           b.panner,
           b.revSend,
           b.tensionOsc,
+          b.tensionFilter,
           b.tensionGain,
         ]) {
           if (n) {
