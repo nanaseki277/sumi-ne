@@ -149,6 +149,12 @@ export function initSumiNeApp() {
     btnUndo: document.getElementById('btn-undo'),
     btnClear: document.getElementById('btn-clear'),
     btnDemoHint: document.getElementById('btn-demo-hint'),
+    btnRecord: document.getElementById('btn-record'),
+    recTimer: document.getElementById('rec-timer'),
+    btnSongbook: document.getElementById('btn-songbook'),
+    harmonyPill: document.getElementById('harmony-pill'),
+    harmonyRank: document.getElementById('harmony-rank'),
+    harmonyMeta: document.getElementById('harmony-meta'),
     sandboxPanel: document.getElementById('sandbox-panel'),
     btnToggleSandboxPanel: document.getElementById('btn-toggle-sandbox-panel'),
     selectScale: document.getElementById('select-scale'),
@@ -165,8 +171,25 @@ export function initSumiNeApp() {
     victoryInkStat: document.getElementById('victory-ink-stat'),
     victoryStars: document.getElementById('victory-stars'),
     btnReplayLevel: document.getElementById('btn-replay-level'),
+    btnVictorySaveSong: document.getElementById('btn-victory-save-song'),
     btnNextLevel: document.getElementById('btn-next-level'),
     btnVictorySandbox: document.getElementById('btn-victory-sandbox'),
+    recordModal: document.getElementById('record-modal'),
+    btnCloseRecord: document.getElementById('btn-close-record'),
+    recordRankBadge: document.getElementById('record-rank-badge'),
+    recordMetaText: document.getElementById('record-meta-text'),
+    recordTitleInput: document.getElementById('record-title-input'),
+    recordAudioPreview: document.getElementById('record-audio-preview'),
+    btnDownloadWav: document.getElementById('btn-download-wav'),
+    btnSaveSongLocal: document.getElementById('btn-save-song-local'),
+    btnExportSongJson: document.getElementById('btn-export-song-json'),
+    recordStatusMsg: document.getElementById('record-status-msg'),
+    songbookModal: document.getElementById('songbook-modal'),
+    btnCloseSongbook: document.getElementById('btn-close-songbook'),
+    btnSaveCurrentCanvas: document.getElementById('btn-save-current-canvas'),
+    btnImportSong: document.getElementById('btn-import-song'),
+    inputImportSong: document.getElementById('input-import-song'),
+    songbookList: document.getElementById('songbook-list'),
     helpModal: document.getElementById('help-modal'),
     btnCloseHelp: document.getElementById('btn-close-help'),
     tutorialCoach: document.getElementById('tutorial-coach'),
@@ -1388,6 +1411,15 @@ export function initSumiNeApp() {
         setHidden(dom.victoryModal, true);
         closedAny = true;
       }
+      if (isOverlayOpen(dom.recordModal)) {
+        if (dom.recordAudioPreview) dom.recordAudioPreview.pause();
+        setHidden(dom.recordModal, true);
+        closedAny = true;
+      }
+      if (isOverlayOpen(dom.songbookModal)) {
+        setHidden(dom.songbookModal, true);
+        closedAny = true;
+      }
       if (closedAny && audioUnlocked && !isMuted) {
         audio.playUiClick('tap');
       }
@@ -1512,7 +1544,9 @@ export function initSumiNeApp() {
       introVisible ||
       isOverlayOpen(dom.chapterDrawer) ||
       isOverlayOpen(dom.victoryModal) ||
-      isOverlayOpen(dom.helpModal);
+      isOverlayOpen(dom.helpModal) ||
+      isOverlayOpen(dom.recordModal) ||
+      isOverlayOpen(dom.songbookModal);
 
     if (tutorialDismissed || anyModal || demoDrawing || !ws || ws.levelWon) {
       return { key: 'hidden', guide: null, coach: null };
@@ -1630,11 +1664,461 @@ export function initSumiNeApp() {
     setHidden(dom.tutorialCoach, false);
   }
 
+  // ============================================================================
+  // Live WAV Recording Studio, Local Songbook & Resonance Harmony Rank
+  // ============================================================================
+  const STORAGE_SONGS_KEY = 'sumi_ne_songs_v1';
+  let latestRecording = null;
+  let sessionNoteCount = 0;
+  const sessionInstruments = new Set();
+
+  function formatMmSs(sec) {
+    const s = Math.max(0, Math.floor(sec || 0));
+    const mm = String(Math.floor(s / 60)).padStart(2, '0');
+    const ss = String(s % 60).padStart(2, '0');
+    return `${mm}:${ss}`;
+  }
+
+  function getHarmonyStatus() {
+    const instCount = sessionInstruments.size;
+    if (sessionNoteCount >= 40 && instCount >= 3) {
+      return { rank: '天籟', level: 4, notes: sessionNoteCount, instCount };
+    }
+    if (sessionNoteCount >= 18 || instCount >= 3) {
+      return { rank: '雅樂', level: 3, notes: sessionNoteCount, instCount };
+    }
+    if (sessionNoteCount >= 6) {
+      return { rank: '清韻', level: 2, notes: sessionNoteCount, instCount };
+    }
+    return { rank: '初響', level: 1, notes: sessionNoteCount, instCount };
+  }
+
+  function resetHarmonyTracker() {
+    sessionNoteCount = 0;
+    sessionInstruments.clear();
+    if (dom.harmonyPill) setHidden(dom.harmonyPill, true);
+  }
+
+  function recordMusicalEvent(ev) {
+    if (!ev || !ev.type) return;
+    const map = {
+      hit_bamboo: '墨竹',
+      hit_koto: '金繕',
+      enter_wind: '青嵐',
+      hit_bell: '朱印',
+      hit_taiko: '雷鼓',
+      hit_biwa: '琵琶',
+      hit_chime: '冰磬',
+      hit_lantern: '風鈴',
+    };
+    const label = map[ev.type];
+    if (!label) return;
+    sessionNoteCount += 1;
+    sessionInstruments.add(label);
+
+    if (dom.harmonyPill && sessionNoteCount >= 4) {
+      const st = getHarmonyStatus();
+      if (dom.harmonyRank) dom.harmonyRank.textContent = st.rank;
+      if (dom.harmonyMeta) dom.harmonyMeta.textContent = `${st.notes} 音 · ${st.instCount} 樂器共鳴`;
+      setHidden(dom.harmonyPill, false);
+    }
+  }
+
+  function generatePoeticTitle() {
+    const prefixes = ['秋雨', '月影', '松煙', '暮色', '青嵐', '曉露', '寒梅', '星廻', '水鏡', '金繕'];
+    const suffixes = ['雅樂曲', '風鈴調', '古箏吟', '竹韻譜', '共鳴賦', '清音集', '夜想曲'];
+    const p = prefixes[Math.floor(Math.random() * prefixes.length)];
+    const s = suffixes[Math.floor(Math.random() * suffixes.length)];
+    return `${p}${s}`;
+  }
+
+  function loadSavedSongs() {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_SONGS_KEY);
+      if (!raw) return [];
+      const arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function persistSavedSongs(songs) {
+    try {
+      window.localStorage.setItem(STORAGE_SONGS_KEY, JSON.stringify(songs.slice(0, 30)));
+    } catch (_) {
+      // Ignore storage quota errors
+    }
+  }
+
+  function snapshotCurrentComposition(customTitle) {
+    const ws = world.getState();
+    const title = (customTitle || '').trim() || generatePoeticTitle();
+    const bpm = dom.sliderBpm ? Number(dom.sliderBpm.value) || 72 : 72;
+    const gravityScale = dom.sliderGravity ? (Number(dom.sliderGravity.value) || 100) / 100 : 1.0;
+    const status = getHarmonyStatus();
+
+    return {
+      id: `song_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+      version: 1,
+      title,
+      rank: status.rank,
+      scale: audio.getScale() || 'yo',
+      bpm,
+      gravityScale,
+      createdAt: new Date().toISOString(),
+      emitters: (ws.emitters || []).map((e) => ({
+        id: e.id,
+        x: e.x,
+        y: e.y,
+        angle: e.angle,
+        speed: e.speed,
+        interval: e.interval,
+        color: e.color,
+      })),
+      lanterns: (ws.lanterns || []).map((l) => ({
+        id: l.id,
+        x: l.x,
+        y: l.y,
+        radius: l.radius,
+        requiredHits: l.requiredHits,
+        decayRate: l.decayRate,
+        harmonicIndex: l.harmonicIndex,
+      })),
+      stones: (ws.stones || []).map((s) => ({ ...s })),
+      vortices: (ws.vortices || []).map((v) => ({ ...v })),
+      portals: (ws.portals || []).map((p) => ({ ...p })),
+      strokes: (ws.strokes || []).map((st) => ({
+        type: st.type,
+        points: (st.points || []).map((pt) => ({ x: Math.round(pt.x * 10) / 10, y: Math.round(pt.y * 10) / 10 })),
+        radius: st.radius,
+      })),
+    };
+  }
+
+  function triggerFileDownload(blobOrUrl, filename, isUrl = false) {
+    const url = isUrl ? blobOrUrl : URL.createObjectURL(blobOrUrl);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    if (!isUrl) {
+      setTimeout(() => {
+        try { URL.revokeObjectURL(url); } catch (_) {}
+      }, 2000);
+    }
+  }
+
+  function sanitizeFilename(name) {
+    const cleaned = (name || 'sumi-ne-song').replace(/[\\/:*?"<>|]+/g, '_').trim();
+    return cleaned || 'sumi-ne-song';
+  }
+
+  function exportSongJson(song) {
+    const blob = new Blob([JSON.stringify(song, null, 2)], { type: 'application/json' });
+    triggerFileDownload(blob, `${sanitizeFilename(song.title)}.sumi-ne.json`, false);
+  }
+
+  function loadSongIntoSandbox(song) {
+    if (!song || typeof song !== 'object') return;
+    cancelVictoryTimer();
+    cancelDemoHint();
+    cancelActiveDraft();
+    resetHarmonyTracker();
+
+    currentMode = 'sandbox';
+    isPaused = false;
+    syncPauseButton();
+
+    setHidden(dom.introOverlay, true);
+    setHidden(dom.victoryModal, true);
+    setHidden(dom.chapterDrawer, true);
+    setHidden(dom.songbookModal, true);
+    setHidden(dom.recordModal, true);
+    setHidden(dom.inkMeterWrap, true);
+    setHidden(dom.btnDemoHint, true);
+    setHidden(dom.sandboxPanel, false);
+    setHidden(dom.levelBanner, false);
+
+    if (dom.tabJourney) dom.tabJourney.classList.remove('is-active');
+    if (dom.tabSandbox) dom.tabSandbox.classList.add('is-active');
+
+    world.loadSandboxPreset(song);
+    const scale = song.scale || 'yo';
+    audio.setScale(scale);
+    if (dom.selectScale) dom.selectScale.value = scale;
+
+    const bpm = Number(song.bpm) || 72;
+    const gravityScale = Number.isFinite(song.gravityScale) ? song.gravityScale : 1.0;
+    const gravityPct = Math.round(gravityScale * 100);
+    if (dom.sliderBpm) dom.sliderBpm.value = String(bpm);
+    if (dom.valBpm) dom.valBpm.textContent = `${bpm}`;
+    if (dom.sliderGravity) dom.sliderGravity.value = String(gravityPct);
+    if (dom.valGravity) dom.valGravity.textContent = `${gravityPct}%`;
+    world.setSandboxParams({ bpm, gravityScale });
+
+    if (dom.currentChapterLabel) dom.currentChapterLabel.textContent = `曲集 · ${song.title}`;
+    if (dom.bannerChapter) dom.bannerChapter.textContent = '私家曲集 · MY COMPOSITION';
+    if (dom.bannerTitle) dom.bannerTitle.textContent = song.title || 'Untitled Composition';
+    if (dom.bannerHint) {
+      dom.bannerHint.textContent = `音階：${SCALE_LABELS[scale] || scale} · BPM ${bpm} · 可繼續加筆或按「錄音」匯出 .wav`;
+    }
+    syncToolLocksForLevel(null);
+    sandboxUserEdited = true;
+    unlockAudio('mode');
+  }
+
+  function renderSongbookList() {
+    if (!dom.songbookList) return;
+    const songs = loadSavedSongs();
+    dom.songbookList.innerHTML = '';
+
+    if (songs.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'songbook-empty';
+      empty.textContent = '還沒有收藏的曲譜。點上方「保存當前畫面為曲譜」，或在遊玩時按下底部「錄音」錄下你的作品吧！';
+      dom.songbookList.appendChild(empty);
+      return;
+    }
+
+    for (const song of songs) {
+      const item = document.createElement('div');
+      item.className = 'songbook-item';
+
+      const info = document.createElement('div');
+      info.className = 'songbook-item-info';
+
+      const titleEl = document.createElement('div');
+      titleEl.className = 'songbook-item-title';
+      titleEl.textContent = song.title || '無題曲';
+
+      const metaEl = document.createElement('div');
+      metaEl.className = 'songbook-item-meta';
+      const strokeCount = Array.isArray(song.strokes) ? song.strokes.length : 0;
+      const scaleLabel = SCALE_LABELS[song.scale] || song.scale || 'yo';
+      metaEl.textContent = `${song.rank || '清韻'} · ${strokeCount} 筆樂器 · ${scaleLabel}`;
+
+      info.appendChild(titleEl);
+      info.appendChild(metaEl);
+
+      const actions = document.createElement('div');
+      actions.className = 'songbook-item-actions';
+
+      const btnPlay = document.createElement('button');
+      btnPlay.type = 'button';
+      btnPlay.className = 'songbook-mini-btn is-primary';
+      btnPlay.textContent = '演奏';
+      btnPlay.addEventListener('click', () => loadSongIntoSandbox(song));
+
+      const btnJson = document.createElement('button');
+      btnJson.type = 'button';
+      btnJson.className = 'songbook-mini-btn';
+      btnJson.textContent = '.json';
+      btnJson.title = '匯出曲譜到本地';
+      btnJson.addEventListener('click', () => exportSongJson(song));
+
+      const btnDel = document.createElement('button');
+      btnDel.type = 'button';
+      btnDel.className = 'songbook-mini-btn is-danger';
+      btnDel.textContent = '刪';
+      btnDel.title = '刪除曲譜';
+      btnDel.addEventListener('click', () => {
+        const next = loadSavedSongs().filter((s) => s.id !== song.id);
+        persistSavedSongs(next);
+        renderSongbookList();
+      });
+
+      actions.appendChild(btnPlay);
+      actions.appendChild(btnJson);
+      actions.appendChild(btnDel);
+
+      item.appendChild(info);
+      item.appendChild(actions);
+      dom.songbookList.appendChild(item);
+    }
+  }
+
+  function syncRecordButtonUi() {
+    const rec = audio.isRecording();
+    if (dom.btnRecord) {
+      dom.btnRecord.classList.toggle('is-recording', rec);
+      dom.btnRecord.setAttribute('aria-pressed', String(rec));
+    }
+    if (dom.recTimer) {
+      dom.recTimer.textContent = rec ? formatMmSs(audio.getRecordingDuration()) : '錄音';
+    }
+  }
+
+  async function toggleRecording() {
+    await unlockAudio(null);
+    if (!audio.isRecording()) {
+      if (isPaused) {
+        isPaused = false;
+        syncPauseButton();
+      }
+      const started = audio.startRecording();
+      if (started) {
+        syncRecordButtonUi();
+      }
+      return;
+    }
+
+    const result = audio.stopRecording();
+    syncRecordButtonUi();
+    if (!result) return;
+
+    if (latestRecording && latestRecording.url) {
+      try { URL.revokeObjectURL(latestRecording.url); } catch (_) {}
+    }
+    latestRecording = result;
+
+    const status = getHarmonyStatus();
+    if (dom.recordRankBadge) dom.recordRankBadge.textContent = status.rank;
+    if (dom.recordMetaText) {
+      const khz = ((result.sampleRate || 44100) / 1000).toFixed(1);
+      dom.recordMetaText.textContent = `${formatMmSs(result.durationSec)} · ${khz}kHz Stereo WAV · ${status.notes} 音`;
+    }
+    if (dom.recordTitleInput) dom.recordTitleInput.value = generatePoeticTitle();
+    if (dom.recordAudioPreview) {
+      dom.recordAudioPreview.src = result.url;
+      dom.recordAudioPreview.load();
+    }
+    if (dom.recordStatusMsg) dom.recordStatusMsg.textContent = '';
+    setHidden(dom.recordModal, false);
+  }
+
+  if (dom.btnRecord) {
+    dom.btnRecord.addEventListener('click', () => {
+      toggleRecording();
+    });
+  }
+
+  if (dom.btnSongbook) {
+    dom.btnSongbook.addEventListener('click', () => {
+      unlockAudio('tap');
+      renderSongbookList();
+      setHidden(dom.songbookModal, false);
+    });
+  }
+
+  if (dom.btnCloseRecord) {
+    dom.btnCloseRecord.addEventListener('click', () => {
+      if (dom.recordAudioPreview) dom.recordAudioPreview.pause();
+      setHidden(dom.recordModal, true);
+    });
+  }
+
+  if (dom.btnCloseSongbook) {
+    dom.btnCloseSongbook.addEventListener('click', () => {
+      setHidden(dom.songbookModal, true);
+    });
+  }
+
+  if (dom.btnDownloadWav) {
+    dom.btnDownloadWav.addEventListener('click', () => {
+      if (!latestRecording || !latestRecording.url) return;
+      const title = (dom.recordTitleInput && dom.recordTitleInput.value.trim()) || generatePoeticTitle();
+      triggerFileDownload(latestRecording.url, `${sanitizeFilename(title)}.wav`, true);
+      if (dom.recordStatusMsg) dom.recordStatusMsg.textContent = `已開始下載無損音訊：${sanitizeFilename(title)}.wav`;
+    });
+  }
+
+  if (dom.btnSaveSongLocal) {
+    dom.btnSaveSongLocal.addEventListener('click', () => {
+      const title = (dom.recordTitleInput && dom.recordTitleInput.value.trim()) || generatePoeticTitle();
+      const song = snapshotCurrentComposition(title);
+      const songs = [song, ...loadSavedSongs()];
+      persistSavedSongs(songs);
+      if (dom.recordStatusMsg) dom.recordStatusMsg.textContent = `已收入「我的曲集」：《${song.title}》`;
+      if (audioUnlocked && !isMuted) audio.playUiClick('seal');
+    });
+  }
+
+  if (dom.btnExportSongJson) {
+    dom.btnExportSongJson.addEventListener('click', () => {
+      const title = (dom.recordTitleInput && dom.recordTitleInput.value.trim()) || generatePoeticTitle();
+      const song = snapshotCurrentComposition(title);
+      exportSongJson(song);
+      if (dom.recordStatusMsg) dom.recordStatusMsg.textContent = `已匯出曲譜檔：${sanitizeFilename(song.title)}.sumi-ne.json`;
+    });
+  }
+
+  if (dom.btnSaveCurrentCanvas) {
+    dom.btnSaveCurrentCanvas.addEventListener('click', () => {
+      const song = snapshotCurrentComposition('');
+      const songs = [song, ...loadSavedSongs()];
+      persistSavedSongs(songs);
+      renderSongbookList();
+      if (audioUnlocked && !isMuted) audio.playUiClick('seal');
+    });
+  }
+
+  if (dom.btnImportSong && dom.inputImportSong) {
+    dom.btnImportSong.addEventListener('click', () => dom.inputImportSong.click());
+    dom.inputImportSong.addEventListener('change', (ev) => {
+      const file = ev.target && ev.target.files && ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || ''));
+          if (!parsed || !Array.isArray(parsed.strokes)) return;
+          parsed.id = `song_${Date.now()}`;
+          if (!parsed.title) parsed.title = file.name.replace(/\.sumi-ne\.json$|\.json$/i, '');
+          const songs = [parsed, ...loadSavedSongs()];
+          persistSavedSongs(songs);
+          loadSongIntoSandbox(parsed);
+        } catch (_) {
+          // Ignore malformed json
+        } finally {
+          dom.inputImportSong.value = '';
+        }
+      };
+      reader.readAsText(file);
+    });
+  }
+
+  if (dom.btnVictorySaveSong) {
+    dom.btnVictorySaveSong.addEventListener('click', () => {
+      const level = LEVELS[currentLevelIndex];
+      const title = level ? `${level.chapter} · ${level.title} 自奏曲` : generatePoeticTitle();
+      const song = snapshotCurrentComposition(title);
+      const songs = [song, ...loadSavedSongs()];
+      persistSavedSongs(songs);
+      dom.btnVictorySaveSong.textContent = '已收入曲集 ✓';
+      if (audioUnlocked && !isMuted) audio.playUiClick('seal');
+      setTimeout(() => {
+        if (dom.btnVictorySaveSong) dom.btnVictorySaveSong.textContent = '收入曲集 · Save Song';
+      }, 2200);
+    });
+  }
+
+  if (dom.recordModal) {
+    dom.recordModal.addEventListener('click', (e) => {
+      if (e.target === dom.recordModal) {
+        if (dom.recordAudioPreview) dom.recordAudioPreview.pause();
+        setHidden(dom.recordModal, true);
+      }
+    });
+  }
+
+  if (dom.songbookModal) {
+    dom.songbookModal.addEventListener('click', (e) => {
+      if (e.target === dom.songbookModal) setHidden(dom.songbookModal, true);
+    });
+  }
+
   function tick(now) {
     const dt = clamp((now - lastFrameTime) / 1000, 0.001, 0.033);
     lastFrameTime = now;
 
     const introVisible = isIntroOpen();
+
+    if (audio.isRecording() && dom.recTimer) {
+      dom.recTimer.textContent = formatMmSs(audio.getRecordingDuration());
+    }
 
     if (!isPaused && !demoDrawing) {
       const wasWon = Boolean(world.getState()?.levelWon);
@@ -1648,6 +2132,7 @@ export function initSumiNeApp() {
       for (const ev of events) {
         if (!introVisible && audioUnlocked) {
           audio.handlePhysicsEvent(ev);
+          recordMusicalEvent(ev);
         }
         if (ev.type === 'level_win') {
           sawWinEvent = true;

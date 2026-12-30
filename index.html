@@ -146,6 +146,10 @@
     <span id="banner-chapter">Chapter 1 · 壹</span>
     <h2 id="banner-title">壹 · 初露 First Dew</h2>
     <p id="banner-hint">Brush a gentle curved bamboo stroke beneath the falling dewdrop to guide it into the spirit lantern.</p>
+    <div id="harmony-pill" class="harmony-pill is-hidden">
+      <span id="harmony-rank" class="harmony-rank">清韻</span>
+      <span id="harmony-meta" class="harmony-meta">0 音 · 1 樂器</span>
+    </div>
   </aside>
 
   <!-- 5. Bottom Instrument & Playback Dock -->
@@ -305,7 +309,21 @@
           <path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"></path>
           <path d="M18 16.5l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8.8-1.9z"></path>
         </svg>
-        <span class="dock-action-label">靈感 · Inspire</span>
+        <span class="dock-action-label">靈感</span>
+      </button>
+
+      <button type="button" id="btn-record" class="dock-action-btn record-btn" title="Record Live Music to Local .wav (V)" aria-label="Record Audio to WAV" aria-pressed="false">
+        <span class="rec-dot" aria-hidden="true"></span>
+        <span id="rec-timer" class="dock-action-label">錄音</span>
+      </button>
+
+      <button type="button" id="btn-songbook" class="dock-action-btn" title="My Saved Compositions &amp; Songbook" aria-label="Open My Songbook">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 18V5l12-2v13"></path>
+          <circle cx="6" cy="18" r="3"></circle>
+          <circle cx="18" cy="16" r="3"></circle>
+        </svg>
+        <span class="dock-action-label">曲集</span>
       </button>
     </div>
   </footer>
@@ -421,8 +439,73 @@
 
       <div class="victory-actions">
         <button type="button" id="btn-replay-level" class="modal-btn">再描 · Replay</button>
+        <button type="button" id="btn-victory-save-song" class="modal-btn">收入曲集 · Save Song</button>
         <button type="button" id="btn-next-level" class="modal-btn modal-btn-primary">次章 · Next Chapter</button>
         <button type="button" id="btn-victory-sandbox" class="modal-btn">自在 · Sound Garden</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8b. Recording Studio & Export Modal (#record-modal) -->
+  <div id="record-modal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="record-modal-heading">
+    <div class="modal-card studio-modal-card">
+      <div class="modal-header">
+        <div class="modal-heading-group">
+          <span class="modal-eyebrow">成曲落款 · MASTERPIECE STUDIO</span>
+          <h2 id="record-modal-heading" class="modal-title">錄製完成 · Composition Ready</h2>
+        </div>
+        <button type="button" id="btn-close-record" class="modal-close-btn" aria-label="Close Recording Studio">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body studio-modal-body">
+        <div class="studio-meta-row">
+          <span id="record-rank-badge" class="tutorial-badge">雅樂</span>
+          <span id="record-meta-text" class="studio-meta-text">00:00 · Stereo WAV</span>
+        </div>
+
+        <label class="studio-field-label" for="record-title-input">曲名落款 · Composition Title</label>
+        <input type="text" id="record-title-input" class="studio-title-input" maxlength="40" placeholder="例如：秋雨金繕曲">
+
+        <div class="studio-audio-wrap">
+          <audio id="record-audio-preview" controls></audio>
+        </div>
+
+        <div class="studio-actions">
+          <button type="button" id="btn-download-wav" class="modal-btn modal-btn-primary">下載音訊 .wav</button>
+          <button type="button" id="btn-save-song-local" class="modal-btn">收入我的曲集</button>
+          <button type="button" id="btn-export-song-json" class="modal-btn">匯出曲譜 .json</button>
+        </div>
+        <p id="record-status-msg" class="studio-status-msg" aria-live="polite"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8c. My Songbook Local Compositions Modal (#songbook-modal) -->
+  <div id="songbook-modal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="songbook-modal-heading">
+    <div class="modal-card songbook-modal-card">
+      <div class="modal-header">
+        <div class="modal-heading-group">
+          <span class="modal-eyebrow">私家樂譜 · LOCAL SONGBOOK</span>
+          <h2 id="songbook-modal-heading" class="modal-title">我的曲集 · Saved Compositions</h2>
+        </div>
+        <button type="button" id="btn-close-songbook" class="modal-close-btn" aria-label="Close My Songbook">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body songbook-modal-body">
+        <div class="songbook-toolbar">
+          <button type="button" id="btn-save-current-canvas" class="modal-btn modal-btn-primary">保存當前畫面為曲譜</button>
+          <button type="button" id="btn-import-song" class="modal-btn">匯入 .json 曲譜</button>
+          <input type="file" id="input-import-song" accept=".json,application/json" hidden>
+        </div>
+        <div id="songbook-list" class="songbook-list" aria-label="Saved Songs"></div>
       </div>
     </div>
   </div>

@@ -2459,4 +2459,154 @@ export class SumiAudioEngine {
 
     return out;
   }
+
+  // ============================================================================
+  // Live Studio Lossless Stereo WAV Recorder
+  // ============================================================================
+
+  isRecording() {
+    return Boolean(this._rec && this._rec.active);
+  }
+
+  getRecordingDuration() {
+    if (!this._rec || !this._rec.active) return 0;
+    return Math.max(0, (performance.now() - this._rec.startedAtMs) / 1000);
+  }
+
+  /**
+   * Begins capturing the live master stereo mix into 16-bit PCM buffers (works 100% offline).
+   */
+  startRecording() {
+    if (!this._initialized || !this.ctx || !this.analyser) return false;
+    if (this._rec && this._rec.active) return true;
+
+    const ctx = this.ctx;
+    const processor = ctx.createScriptProcessor(4096, 2, 2);
+    const silentSink = ctx.createGain();
+    silentSink.gain.setValueAtTime(0.0, ctx.currentTime);
+
+    const rec = {
+      active: true,
+      startedAtMs: performance.now(),
+      sampleRate: ctx.sampleRate || 44100,
+      leftChunks: [],
+      rightChunks: [],
+      totalFrames: 0,
+      maxFrames: (ctx.sampleRate || 44100) * 180, // up to 3 minutes safe cap
+      processor,
+      silentSink,
+    };
+
+    processor.onaudioprocess = (ev) => {
+      if (!rec.active) return;
+      if (rec.totalFrames >= rec.maxFrames) return;
+      const inBuf = ev.inputBuffer;
+      const ch0 = inBuf.getChannelData(0);
+      const ch1 = inBuf.numberOfChannels > 1 ? inBuf.getChannelData(1) : ch0;
+      rec.leftChunks.push(new Float32Array(ch0));
+      rec.rightChunks.push(new Float32Array(ch1));
+      rec.totalFrames += ch0.length;
+    };
+
+    try {
+      this.analyser.connect(processor);
+      processor.connect(silentSink);
+      silentSink.connect(ctx.destination);
+      this._rec = rec;
+      return true;
+    } catch (_) {
+      try { processor.disconnect(); } catch (_) {}
+      try { silentSink.disconnect(); } catch (_) {}
+      this._rec = null;
+      return false;
+    }
+  }
+
+  /**
+   * Stops recording and returns { blob, url, durationSec, sampleRate } for instant playback & local .wav download.
+   */
+  stopRecording() {
+    const rec = this._rec;
+    this._rec = null;
+    if (!rec) return null;
+
+    rec.active = false;
+    try {
+      if (this.analyser) this.analyser.disconnect(rec.processor);
+    } catch (_) {}
+    try { rec.processor.disconnect(); } catch (_) {}
+    try { rec.silentSink.disconnect(); } catch (_) {}
+    rec.processor.onaudioprocess = null;
+
+    if (rec.totalFrames <= 0) {
+      return null;
+    }
+
+    const wavBuffer = this._encodeStereoWav(rec.leftChunks, rec.rightChunks, rec.totalFrames, rec.sampleRate);
+    const blob = new Blob([wavBuffer], { type: 'audio/wav' });
+    const url = typeof URL !== 'undefined' && URL.createObjectURL ? URL.createObjectURL(blob) : '';
+    const durationSec = rec.totalFrames / rec.sampleRate;
+    return {
+      blob,
+      url,
+      durationSec,
+      sampleRate: rec.sampleRate,
+    };
+  }
+
+  _encodeStereoWav(leftChunks, rightChunks, totalFrames, sampleRate) {
+    const numChannels = 2;
+    const bytesPerSample = 2;
+    const dataByteLength = totalFrames * numChannels * bytesPerSample;
+    const buffer = new ArrayBuffer(44 + dataByteLength);
+    const view = new DataView(buffer);
+
+    const writeStr = (offset, str) => {
+      for (let i = 0; i < str.length; i++) {
+        view.setUint8(offset + i, str.charCodeAt(i));
+      }
+    };
+
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + dataByteLength, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true); // PCM chunk size
+    view.setUint16(20, 1, true); // PCM format
+    view.setUint16(22, numChannels, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * numChannels * bytesPerSample, true);
+    view.setUint16(32, numChannels * bytesPerSample, true);
+    view.setUint16(34, 16, true); // 16-bit
+    writeStr(36, 'data');
+    view.setUint32(40, dataByteLength, true);
+
+    // Gentle 15ms fade-in and 25ms fade-out so exported WAV files never click
+    const fadeInFrames = Math.min(totalFrames, Math.floor(sampleRate * 0.015));
+    const fadeOutFrames = Math.min(totalFrames, Math.floor(sampleRate * 0.025));
+
+    let offset = 44;
+    let frameIdx = 0;
+    for (let c = 0; c < leftChunks.length; c++) {
+      const lArr = leftChunks[c];
+      const rArr = rightChunks[c];
+      for (let i = 0; i < lArr.length; i++) {
+        let env = 1.0;
+        if (frameIdx < fadeInFrames) {
+          env = frameIdx / Math.max(1, fadeInFrames);
+        } else if (frameIdx > totalFrames - fadeOutFrames) {
+          env = Math.max(0, (totalFrames - frameIdx) / Math.max(1, fadeOutFrames));
+        }
+        const l = clamp(lArr[i] * env, -1, 1);
+        const r = clamp(rArr[i] * env, -1, 1);
+        view.setInt16(offset, l < 0 ? l * 0x8000 : l * 0x7fff, true);
+        offset += 2;
+        view.setInt16(offset, r < 0 ? r * 0x8000 : r * 0x7fff, true);
+        offset += 2;
+        frameIdx++;
+      }
+    }
+
+    return buffer;
+  }
 }

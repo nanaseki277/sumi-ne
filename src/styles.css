@@ -2322,21 +2322,33 @@ input[type="range"]::-moz-range-thumb {
 
 @media (max-width: 1360px) and (min-width: 821px) {
   #tool-dock {
-    gap: 5px;
+    gap: 4px;
     padding: 6px 8px;
+  }
+
+  .tool-group,
+  .playback-group {
+    gap: 3px;
   }
 
   .tool-btn {
-    padding: 6px 8px;
-    gap: 5px;
+    padding: 5px 6px;
+    gap: 4px;
   }
 
-  .tool-btn .tool-en {
+  .tool-btn .tool-en,
+  .tool-btn .key-hint {
     display: none;
   }
 
   .dock-action-btn {
-    padding: 0 8px;
+    padding: 0 7px;
+    gap: 4px;
+  }
+
+  #btn-undo .dock-action-label,
+  #btn-clear .dock-action-label {
+    display: none;
   }
 }
 
@@ -2365,4 +2377,250 @@ input[type="range"]::-moz-range-thumb {
     display: none;
   }
 }
+
+/* ==========================================================================
+   Recording Studio, Harmony Rank Pill & Local Songbook
+   ========================================================================== */
+
+.harmony-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 3px 10px 3px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-glass);
+  box-shadow: var(--shadow-soft);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.harmony-pill.is-hidden {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+.harmony-rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background-color: var(--gold);
+  color: #FAF6EE;
+  font-family: var(--font-serif);
+  font-size: 0.75rem; /* 12px */
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.harmony-meta {
+  font-family: var(--font-sans);
+  font-size: 0.75rem; /* 12px */
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-secondary);
+}
+
+.record-btn .rec-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background-color: var(--cinnabar);
+  flex: 0 0 auto;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.record-btn.is-recording {
+  background-color: rgba(200, 75, 49, 0.14);
+  border-color: var(--cinnabar);
+  color: var(--cinnabar);
+}
+
+.record-btn.is-recording .rec-dot {
+  animation: recPulse 1.1s ease-in-out infinite;
+  box-shadow: 0 0 0 3px rgba(200, 75, 49, 0.26);
+}
+
+@keyframes recPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.25); opacity: 0.55; }
+}
+
+.studio-modal-card,
+.songbook-modal-card {
+  width: min(520px, calc(100vw - 28px));
+}
+
+.studio-modal-body,
+.songbook-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.studio-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.studio-meta-text {
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-secondary);
+}
+
+.studio-field-label {
+  font-family: var(--font-serif);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  margin-bottom: -6px;
+}
+
+.studio-title-input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-inset);
+  color: var(--ink-primary);
+  font-family: var(--font-serif);
+  font-size: 1rem;
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+
+.studio-title-input:focus {
+  border-color: var(--gold);
+}
+
+.studio-audio-wrap {
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border-hairline);
+  background: var(--surface-inset);
+}
+
+.studio-audio-wrap audio {
+  width: 100%;
+  height: 36px;
+}
+
+.studio-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.studio-actions button {
+  flex: 1 1 130px;
+}
+
+.studio-status-msg {
+  margin: 0;
+  min-height: 18px;
+  font-size: 0.8125rem;
+  color: var(--verdigris);
+}
+
+.songbook-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.songbook-toolbar button {
+  flex: 1 1 160px;
+}
+
+.songbook-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 340px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.songbook-empty {
+  padding: 26px 16px;
+  text-align: center;
+  border-radius: 8px;
+  border: 1px dashed var(--border-strong);
+  color: var(--ink-secondary);
+  font-family: var(--font-serif);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.songbook-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-hairline);
+  background: var(--surface-inset);
+}
+
+.songbook-item-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.songbook-item-title {
+  font-family: var(--font-serif);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.songbook-item-meta {
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  color: var(--ink-secondary);
+}
+
+.songbook-item-actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.songbook-mini-btn {
+  padding: 5px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-card);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.songbook-mini-btn:hover {
+  border-color: var(--gold);
+}
+
+.songbook-mini-btn.is-primary {
+  background: var(--cinnabar);
+  border-color: var(--cinnabar-deep);
+  color: #FAF6EE;
+}
+
+.songbook-mini-btn.is-danger:hover {
+  border-color: var(--cinnabar);
+  color: var(--cinnabar);
+}
+
 
