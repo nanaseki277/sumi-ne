@@ -2251,13 +2251,21 @@ input[type="range"]::-moz-range-thumb {
   -webkit-backdrop-filter: blur(12px);
   box-shadow: var(--shadow-float);
   color: var(--ink-primary);
-  pointer-events: auto;
+  pointer-events: none;
   transition: opacity 0.28s ease, transform 0.28s var(--ease-out);
 }
 
-.tutorial-coach.is-hidden {
+.tutorial-coach button {
+  pointer-events: auto;
+}
+
+.tutorial-coach.is-hidden,
+.tutorial-coach.is-hidden button {
   opacity: 0;
   pointer-events: none;
+}
+
+.tutorial-coach.is-hidden {
   transform: translate(-50%, 10px);
 }
 
@@ -2300,6 +2308,14 @@ input[type="range"]::-moz-range-thumb {
   color: var(--ink-secondary);
 }
 
+.tutorial-actions {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tutorial-demo-btn,
 .tutorial-skip-btn {
   flex: 0 0 auto;
   padding: 5px 9px;
@@ -2314,6 +2330,14 @@ input[type="range"]::-moz-range-thumb {
   transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
 }
 
+.tutorial-demo-btn {
+  border-color: var(--gold);
+  color: var(--ink-primary);
+  background: var(--surface-inset);
+  font-weight: 600;
+}
+
+.tutorial-demo-btn:hover,
 .tutorial-skip-btn:hover {
   background: var(--surface-inset);
   color: var(--ink-primary);

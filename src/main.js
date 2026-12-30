@@ -196,6 +196,7 @@ export function initSumiNeApp() {
     tutorialBadge: document.getElementById('tutorial-badge'),
     tutorialText: document.getElementById('tutorial-text'),
     tutorialSub: document.getElementById('tutorial-sub'),
+    btnTutorialDemo: document.getElementById('btn-tutorial-demo'),
     btnSkipTutorial: document.getElementById('btn-skip-tutorial'),
   };
 
@@ -359,13 +360,13 @@ export function initSumiNeApp() {
   }
 
   function estimateStrokeCost(type, points, radius = BELL_DEFAULT_RADIUS) {
-    if (type !== 'bell' && (!points || points.length < 2)) return 0;
+    if (type !== 'bell' && type !== 'taiko' && (!points || points.length < 2)) return 0;
     if (typeof world.computeStrokeCost === 'function') {
       const computed = world.computeStrokeCost(type, points, radius);
       if (Number.isFinite(computed)) return computed;
     }
-    if (type === 'bell') {
-      return Math.round((TOOL_INK_COST?.bell ?? 90) * (radius / 36));
+    if (type === 'bell' || type === 'taiko') {
+      return Math.round((TOOL_INK_COST?.[type] ?? 90) * (radius / 36));
     }
     return Math.round(computeArcLength(points) * (TOOL_INK_COST?.[type] ?? 1));
   }
@@ -598,7 +599,15 @@ export function initSumiNeApp() {
     }
 
     if (Array.isArray(level.allowedTools) && level.allowedTools.length > 0) {
-      activeTool = level.allowedTools[0];
+      const demoTool =
+        level.id <= 4 && Array.isArray(level.demoSolution) && level.demoSolution[0]
+          ? level.demoSolution[0].type
+          : null;
+      if (demoTool && level.allowedTools.includes(demoTool)) {
+        activeTool = demoTool;
+      } else {
+        activeTool = level.allowedTools[level.allowedTools.length - 1];
+      }
     }
     syncToolLocksForLevel(level);
     updateInkHud();
@@ -1524,6 +1533,14 @@ export function initSumiNeApp() {
   // Main 60fps Simulation & Render Loop
   let lastFrameTime = performance.now();
 
+  if (dom.btnTutorialDemo) {
+    dom.btnTutorialDemo.addEventListener('click', () => {
+      if (currentMode === 'journey') {
+        playDemoHintSolution();
+      }
+    });
+  }
+
   if (dom.btnSkipTutorial) {
     dom.btnSkipTutorial.addEventListener('click', () => {
       tutorialDismissed = true;
@@ -1576,6 +1593,7 @@ export function initSumiNeApp() {
               badge: '指引 1/2',
               text: '按住畫布沿虛線拖曳，畫出「墨竹」將落下的露珠彈向風鈴燈',
               sub: 'Drag along the dashed guide to brush a Bamboo path toward the lantern',
+              showDemo: true,
             },
           };
         }
@@ -1585,48 +1603,87 @@ export function initSumiNeApp() {
           guide: null,
           coach: {
             badge: '指引 2/2',
-            text: '很好！觀察露珠彈入風鈴燈 — 畫錯可按右鍵或點「拭墨」擦除，筆畫越短音越高',
-            sub: 'Watch pearls light the lantern — right-click or use Erase to refine; shorter strokes play higher notes',
+            text: '很好！觀察露珠彈入風鈴燈 — 畫錯可按右鍵擦除，或點「示範」觀看最佳角度',
+            sub: 'Watch pearls light the lantern — right-click to erase & refine, or tap Demo',
+            showDemo: true,
           },
         };
       }
 
-      // First-time intro for newly unlocked instruments in Chapters 2, 3, 4 (while canvas has 0 strokes)
-      if (strokes.length === 0 && (level.id === 2 || level.id === 3 || level.id === 4)) {
+      // Guided onboarding for newly unlocked instruments in Chapters 2, 3, 4
+      if (level.id === 2 || level.id === 3 || level.id === 4) {
         const demo0 = Array.isArray(level.demoSolution) ? level.demoSolution[0] : null;
-        if (level.id === 2) {
+        const targetTool = level.id === 2 ? 'koto' : level.id === 3 ? 'wind' : 'bell';
+        const targetLabel = level.id === 2 ? '金繕 (2)' : level.id === 3 ? '青嵐 (3)' : '朱印 (4)';
+        const hasTargetStroke = strokes.some((s) => s.type === targetTool);
+
+        // Player manually switched to another tool and drew a blocker instead of the target instrument
+        if (strokes.length > 0 && !hasTargetStroke) {
           return {
-            key: 'j2_koto',
+            key: `j${level.id}_wrong_tool`,
             guide: { stroke: demo0, callouts: [] },
             coach: {
-              badge: '新樂器 · 金繕',
-              text: '底部選擇「金繕」，沿虛線拉出一條繃緊金弦，把露珠高高彈過石柱',
-              sub: 'Select Koto (2) and stretch a taut golden string to vault pearls over the stone pillar',
+              badge: `請切換 · ${targetLabel}`,
+              text: `本章需用「${targetLabel}」！剛才畫的筆畫會擋住露珠，請右鍵擦除後改選「${targetLabel}」沿虛線重畫，或點「示範」`,
+              sub: `Right-click to erase existing strokes, select ${targetLabel}, and trace the dashed guide (or tap Demo)`,
+              showDemo: true,
             },
           };
         }
-        if (level.id === 3) {
-          return {
-            key: 'j3_wind',
-            guide: { stroke: demo0, callouts: [] },
-            coach: {
-              badge: '新樂器 · 青嵐',
-              text: '底部選擇「青嵐」，沿虛線由下往上揮出風帶，逆重力托起露珠越過山脊',
-              sub: 'Select Wind (3) and sweep upward along the guide to lift pearls over the stone ridge',
-            },
-          };
+
+        if (strokes.length === 0) {
+          if (level.id === 2) {
+            return {
+              key: 'j2_step1',
+              guide: { stroke: demo0, callouts: [] },
+              coach: {
+                badge: '新樂器 · 金繕 1/2',
+                text: '已為你選好「金繕」！沿虛線拉出一條繃緊金弦，把露珠高高彈過石柱',
+                sub: 'Koto selected — drag along the dashed guide to stretch a golden trampoline string',
+                showDemo: true,
+              },
+            };
+          }
+          if (level.id === 3) {
+            return {
+              key: 'j3_step1',
+              guide: { stroke: demo0, callouts: [] },
+              coach: {
+                badge: '新樂器 · 青嵐 1/2',
+                text: '已為你選好「青嵐」！沿虛線由左下往右上揮出風帶，逆重力托起露珠越過山峰',
+                sub: 'Wind selected — sweep upward along the dashed guide from 起筆 to 收筆 over the stone peak',
+                showDemo: true,
+              },
+            };
+          }
+          if (level.id === 4) {
+            return {
+              key: 'j4_step1',
+              guide: { stroke: demo0, callouts: [] },
+              coach: {
+                badge: '新樂器 · 朱印 1/2',
+                text: '已為你選好「朱印」！在虛線圓心點擊或微調大小落印，將雙泉露珠左右分流點亮雙燈',
+                sub: 'Bell selected — click or drag at the dashed circle center to split twin streams left and right',
+                showDemo: true,
+              },
+            };
+          }
         }
-        if (level.id === 4) {
-          return {
-            key: 'j4_bell',
-            guide: { stroke: demo0, callouts: [] },
-            coach: {
-              badge: '新樂器 · 朱印',
-              text: '底部選擇「朱印」，點擊或拖曳大小落印，將落下的露珠四向彈射至燈籠',
-              sub: 'Select Bell (4) and click or drag at the mark to stamp a resonant bumper seal',
-            },
-          };
-        }
+
+        // Step 2/2 after drawing the target instrument (stays helpful until both lanterns are lit!)
+        return {
+          key: `j${level.id}_step2`,
+          guide: null,
+          coach: {
+            badge: `指引 2/2`,
+            text:
+              level.id === 3
+                ? '風帶已成形！觀察露珠飛越山峰點亮兩盞燈 — 若角度偏了可右鍵擦除微調，或點「示範」直接看通關路徑'
+                : '觀察露珠共鳴點亮全部風鈴燈 — 若角度偏了可右鍵擦除微調，或點右側「示範」觀看通關路徑',
+            sub: 'Watch pearls light every lantern — right-click to erase & adjust angle, or tap Demo',
+            showDemo: true,
+          },
+        };
       }
 
       return { key: 'hidden', guide: null, coach: null };
@@ -1639,8 +1696,9 @@ export function initSumiNeApp() {
         guide: null,
         coach: {
           badge: '自在庭園',
-          text: '可直接畫出新樂器參與合奏，或在右上角切換音階與 3 座自動音樂雕塑',
-          sub: 'Brush freely to join the ensemble, or switch scales & kinetic sculptures in the panel',
+          text: '可直接畫出 7 種樂器參與合奏，或按底部「錄音」將作品存為本地 .wav 音訊',
+          sub: 'Brush freely with 7 instruments, or tap Record to save a lossless .wav composition',
+          showDemo: false,
         },
       };
     }
@@ -1661,6 +1719,7 @@ export function initSumiNeApp() {
     if (dom.tutorialBadge) dom.tutorialBadge.textContent = onboarding.coach.badge;
     if (dom.tutorialText) dom.tutorialText.textContent = onboarding.coach.text;
     if (dom.tutorialSub) dom.tutorialSub.textContent = onboarding.coach.sub;
+    if (dom.btnTutorialDemo) setHidden(dom.btnTutorialDemo, !onboarding.coach.showDemo);
     setHidden(dom.tutorialCoach, false);
   }
 
@@ -2111,6 +2170,8 @@ export function initSumiNeApp() {
   }
 
   function tick(now) {
+    window.requestAnimationFrame(tick);
+
     const dt = clamp((now - lastFrameTime) / 1000, 0.001, 0.033);
     lastFrameTime = now;
 
@@ -2166,8 +2227,6 @@ export function initSumiNeApp() {
       audio.getWaveformData(waveBuf);
       renderer.renderOscilloscope(dom.oscCanvas, waveBuf);
     }
-
-    window.requestAnimationFrame(tick);
   }
 
   window.requestAnimationFrame(tick);

@@ -3031,14 +3031,15 @@ export class SumiRenderer {
   _drawTutorialGuide(ctx, pal, guide, clock) {
     if (!guide) return;
     const stroke = guide.stroke;
-    const strokeColor =
+    const rawColor =
       stroke && stroke.type === 'koto'
         ? pal.goldPrimary
         : stroke && stroke.type === 'wind'
-          ? pal.windPrimary
-          : stroke && stroke.type === 'bell'
+          ? pal.windLeaf
+          : stroke && (stroke.type === 'bell' || stroke.type === 'taiko')
             ? pal.cinnabar
             : pal.goldPrimary;
+    const strokeColor = rawColor || pal.goldPrimary || '#C6923A';
 
     ctx.save();
 
