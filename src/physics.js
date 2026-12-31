@@ -1085,8 +1085,9 @@ export class PhysicsWorld {
         }
       }
 
-      // Pass-through crystalline chime curtain: rings without deflecting pearl trajectory
+      // Pass-through crystalline chime curtain: rings without deflecting trajectory & blesses pearl with 2x lantern resonance
       if (st.type === 'chime') {
+        pearl.chimeBoost = true;
         if ((pearl.strokeCooldowns[st.id] || 0) <= 0) {
           pearl.strokeCooldowns[st.id] = 0.22;
           const arcFrac = st.length > 0
@@ -1291,7 +1292,8 @@ export class PhysicsWorld {
             ln.currentHits = ln.currentHits >= ln.requiredHits ? 1 : ln.currentHits + 1;
             ln.lit = true;
           } else {
-            ln.currentHits = Math.min(maxCap, ln.currentHits + 1);
+            const hitGain = pearl.chimeBoost ? 2 : 1;
+            ln.currentHits = Math.min(maxCap, ln.currentHits + hitGain);
             if (ln.currentHits >= ln.requiredHits) {
               ln.lit = true;
             }

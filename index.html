@@ -336,10 +336,16 @@
       <div id="tutorial-sub" class="tutorial-sub">Drag along the dashed guide to brush a Bamboo path toward the lantern</div>
     </div>
     <div class="tutorial-actions">
-      <button type="button" id="btn-tutorial-demo" class="tutorial-demo-btn" aria-label="Show solution demo">示範</button>
+      <button type="button" id="btn-tutorial-demo" class="tutorial-demo-btn" aria-label="Use Hint Prop">錦囊提示</button>
       <button type="button" id="btn-skip-tutorial" class="tutorial-skip-btn" aria-label="Dismiss guide">略過</button>
     </div>
   </div>
+
+  <!-- Floating Hint Prop Talisman (Stuck Helper Item) -->
+  <button type="button" id="hint-talisman" class="hint-talisman is-hidden" title="錦囊提示道具：點一次顯現筆跡，再點一次靈筆代畫 (H)" aria-label="Use Hint Talisman Prop">
+    <span class="talisman-seal" aria-hidden="true">錦</span>
+    <span id="hint-talisman-label" class="talisman-label">錦囊提示</span>
+  </button>
 
   <!-- 6. Zen Sandbox Collapsible Floating Card -->
   <aside id="sandbox-panel" class="washi-surface is-hidden" aria-label="Zen Sound Garden Controls">
@@ -566,12 +572,37 @@
             </h3>
             <p>Click or drag radius to stamp bronze temple bumpers that split pearl streams.</p>
           </div>
+
+          <div class="guide-item">
+            <h3 class="guide-item-title">
+              <span>雷鼓 · Odaiko War Drum</span>
+              <span class="key-hint">5</span>
+            </h3>
+            <p>Booming circular drum head that launches pearls skyward with 1.55x rebound power.</p>
+          </div>
+
+          <div class="guide-item">
+            <h3 class="guide-item-title">
+              <span>琵琶 · Silk Biwa String</span>
+              <span class="key-hint">6</span>
+            </h3>
+            <p>Warm mulberry-and-silk lute string that softly cushions falls into a low tangential glide.</p>
+          </div>
+
+          <div class="guide-item">
+            <h3 class="guide-item-title">
+              <span>冰磬 · Crystal Chime</span>
+              <span class="key-hint">7</span>
+            </h3>
+            <p>Pass-through celadon sound curtain that blesses pearls with 2x lantern resonance.</p>
+          </div>
         </div>
 
         <div class="shortcuts-box">
           <h3 class="shortcuts-heading">鍵盤捷徑 · Keyboard Shortcuts</h3>
           <div class="shortcuts-grid">
-            <div class="shortcut-row"><kbd>1</kbd>–<kbd>5</kbd> <span>Brushes &amp; Eraser</span></div>
+            <div class="shortcut-row"><kbd>1</kbd>–<kbd>8</kbd> <span>7 Instruments &amp; Eraser</span></div>
+            <div class="shortcut-row"><kbd>H</kbd> <span>錦囊提示 · Hint Prop</span></div>
             <div class="shortcut-row"><kbd>Right-Click</kbd> <span>Wash / Erase</span></div>
             <div class="shortcut-row"><kbd>Space</kbd> <span>Pause / Flow</span></div>
             <div class="shortcut-row"><kbd>E</kbd> <span>Emit Dew Burst</span></div>

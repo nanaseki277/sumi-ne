@@ -2647,4 +2647,91 @@ input[type="range"]::-moz-range-thumb {
   color: var(--cinnabar);
 }
 
+/* ==========================================================================
+   Floating Golden Hint Talisman Prop (#hint-talisman)
+   ========================================================================== */
+
+.hint-talisman {
+  position: fixed;
+  top: 72px;
+  right: 18px;
+  z-index: 25;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-glass);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: var(--shadow-soft);
+  color: var(--ink-primary);
+  font-family: var(--font-serif);
+  font-size: 0.8125rem; /* 13px */
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.2s ease, border-color 0.25s ease, box-shadow 0.25s ease, opacity 0.25s ease;
+}
+
+.hint-talisman:hover {
+  transform: translateY(-1px);
+  border-color: var(--gold);
+}
+
+.hint-talisman.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-6px);
+}
+
+.talisman-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--gold);
+  color: #FAF6EE;
+  font-size: 0.75rem; /* 12px */
+  font-weight: 700;
+}
+
+.hint-talisman.is-stuck-ready {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(198, 146, 58, 0.24), var(--shadow-float);
+  animation: talismanPulse 1.8s ease-in-out infinite;
+}
+
+.hint-talisman.is-trace-active {
+  border-color: var(--cinnabar);
+}
+
+.hint-talisman.is-trace-active .talisman-seal {
+  background: var(--cinnabar);
+}
+
+@keyframes talismanPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.04); }
+}
+
+@media (max-width: 820px) {
+  .hint-talisman {
+    top: auto;
+    bottom: calc(168px + env(safe-area-inset-bottom, 0px));
+    right: 12px;
+    padding: 5px 10px 5px 6px;
+    font-size: 0.75rem;
+  }
+
+  /* When onboarding coach bar is already visible (which includes its own #btn-tutorial-demo), hide duplicate talisman on narrow screens */
+  body:has(#tutorial-coach:not(.is-hidden)) .hint-talisman {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+
 

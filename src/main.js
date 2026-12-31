@@ -198,6 +198,8 @@ export function initSumiNeApp() {
     tutorialSub: document.getElementById('tutorial-sub'),
     btnTutorialDemo: document.getElementById('btn-tutorial-demo'),
     btnSkipTutorial: document.getElementById('btn-skip-tutorial'),
+    hintTalisman: document.getElementById('hint-talisman'),
+    hintTalismanLabel: document.getElementById('hint-talisman-label'),
   };
 
   const toolButtons = Array.from(document.querySelectorAll('.tool-btn'));
@@ -226,6 +228,15 @@ export function initSumiNeApp() {
   })();
   let lastTutorialKey = '';
   let sandboxUserEdited = false;
+
+  // Stuck player detection & 2-stage Golden Hint Talisman Prop state
+  const STUCK_TIME_SEC = 15;
+  const STUCK_MISS_COUNT = 7;
+  let levelStuckSec = 0;
+  let levelMissCount = 0;
+  let hintTraceActive = false;
+  let stuckChimed = false;
+  let stuckCoachDismissed = false;
 
   // Pointer & drawing interaction state
   let activePointerId = null;
@@ -571,6 +582,13 @@ export function initSumiNeApp() {
     isPaused = false;
     syncPauseButton();
 
+    levelStuckSec = 0;
+    levelMissCount = 0;
+    hintTraceActive = false;
+    stuckChimed = false;
+    stuckCoachDismissed = false;
+    audio.notifyUserInteraction();
+
     setHidden(dom.victoryModal, true);
     setHidden(dom.chapterDrawer, true);
     setHidden(dom.sandboxPanel, true);
@@ -600,7 +618,7 @@ export function initSumiNeApp() {
 
     if (Array.isArray(level.allowedTools) && level.allowedTools.length > 0) {
       const demoTool =
-        level.id <= 4 && Array.isArray(level.demoSolution) && level.demoSolution[0]
+        level.id <= 7 && Array.isArray(level.demoSolution) && level.demoSolution[0]
           ? level.demoSolution[0].type
           : null;
       if (demoTool && level.allowedTools.includes(demoTool)) {
@@ -626,10 +644,14 @@ export function initSumiNeApp() {
     isPaused = false;
     syncPauseButton();
 
+    hintTraceActive = false;
+    audio.notifyUserInteraction();
+
     setHidden(dom.victoryModal, true);
     setHidden(dom.chapterDrawer, true);
     setHidden(dom.inkMeterWrap, true);
     setHidden(dom.btnDemoHint, true);
+    setHidden(dom.hintTalisman, true);
     setHidden(dom.sandboxPanel, false);
     setHidden(dom.levelBanner, false);
 
@@ -706,6 +728,11 @@ export function initSumiNeApp() {
     if (currentMode !== 'journey') return;
     const level = LEVELS[currentLevelIndex];
     if (!level || !Array.isArray(level.demoSolution) || level.demoSolution.length === 0) return;
+
+    hintTraceActive = false;
+    levelStuckSec = 0;
+    levelMissCount = 0;
+    audio.notifyUserInteraction();
 
     unlockAudio('tap');
     cancelVictoryTimer();
@@ -835,6 +862,7 @@ export function initSumiNeApp() {
     }
 
     if (erasedAny) {
+      audio.notifyUserInteraction();
       updateInkHud();
       const now = performance.now();
       if (audioUnlocked && !isMuted && now - lastEraseSoundAt > 45) {
@@ -1287,6 +1315,7 @@ export function initSumiNeApp() {
   if (dom.btnUndo) {
     dom.btnUndo.addEventListener('click', () => {
       unlockAudio(null);
+      audio.notifyUserInteraction();
       cancelDemoHint();
       const undone = world.undoStroke();
       updateInkHud();
@@ -1299,6 +1328,7 @@ export function initSumiNeApp() {
   if (dom.btnClear) {
     dom.btnClear.addEventListener('click', () => {
       unlockAudio(null);
+      audio.notifyUserInteraction();
       cancelDemoHint();
       cancelVictoryTimer();
       world.clearStrokes();
@@ -1464,8 +1494,15 @@ export function initSumiNeApp() {
         return;
       }
 
+      if (e.key === 'h' || e.key === 'H') {
+        e.preventDefault();
+        triggerHintProp();
+        return;
+      }
+
       if (e.key === 'r' || e.key === 'R') {
         e.preventDefault();
+        audio.notifyUserInteraction();
         cancelDemoHint();
         cancelVictoryTimer();
         world.clearStrokes();
@@ -1494,6 +1531,7 @@ export function initSumiNeApp() {
 
     if ((e.key === 'z' || e.key === 'Z') && !e.altKey) {
       e.preventDefault();
+      audio.notifyUserInteraction();
       cancelDemoHint();
       const undone = world.undoStroke();
       updateInkHud();
@@ -1533,16 +1571,92 @@ export function initSumiNeApp() {
   // Main 60fps Simulation & Render Loop
   let lastFrameTime = performance.now();
 
+  function isAnyModalOpen(introVisible) {
+    return (
+      introVisible ||
+      isOverlayOpen(dom.chapterDrawer) ||
+      isOverlayOpen(dom.victoryModal) ||
+      isOverlayOpen(dom.helpModal) ||
+      isOverlayOpen(dom.recordModal) ||
+      isOverlayOpen(dom.songbookModal)
+    );
+  }
+
+  /**
+   * 2-Stage Golden Hint Talisman Prop (錦囊提示道具):
+   * - 1st activation: unveils the glowing solution brushwork stencil on canvas and selects the needed instrument
+   *   so the player can trace and solve it with their own hand.
+   * - 2nd activation: summons the Spirit Brush (靈筆代畫) to demonstrate & solve automatically.
+   */
+  function triggerHintProp() {
+    if (currentMode !== 'journey' || isIntroOpen()) return;
+    const level = LEVELS[currentLevelIndex];
+    if (!level || !Array.isArray(level.demoSolution) || level.demoSolution.length === 0) return;
+
+    if (!hintTraceActive) {
+      unlockAudio('seal');
+      audio.notifyUserInteraction();
+      hintTraceActive = true;
+      stuckCoachDismissed = false;
+
+      const existingStrokes = world.getState()?.strokes || [];
+      const nextNeeded =
+        level.demoSolution.find((ds) => !existingStrokes.some((es) => es.type === ds.type)) ||
+        level.demoSolution[0];
+      if (nextNeeded && nextNeeded.type && isToolAllowed(nextNeeded.type)) {
+        selectTool(nextNeeded.type, false);
+      }
+      return;
+    }
+
+    hintTraceActive = false;
+    playDemoHintSolution();
+  }
+
+  function syncHintTalismanDom(ws, introVisible) {
+    if (!dom.hintTalisman) return;
+    const anyModal = isAnyModalOpen(introVisible);
+    const shouldShow = currentMode === 'journey' && !anyModal && !demoDrawing && Boolean(ws && !ws.levelWon);
+    setHidden(dom.hintTalisman, !shouldShow);
+    if (!shouldShow) return;
+
+    const isStuck = levelStuckSec >= STUCK_TIME_SEC || levelMissCount >= STUCK_MISS_COUNT;
+    if (isStuck && !stuckChimed && !hintTraceActive) {
+      stuckChimed = true;
+      if (audioUnlocked && !isMuted) {
+        audio.playChime(0.72, 0.22, 0.35);
+      }
+    }
+
+    dom.hintTalisman.classList.toggle('is-trace-active', hintTraceActive);
+    dom.hintTalisman.classList.toggle('is-stuck-ready', isStuck && !hintTraceActive);
+
+    if (dom.hintTalismanLabel) {
+      const nextLabel = hintTraceActive ? '靈筆代畫' : isStuck ? '✨ 錦囊提示' : '錦囊提示';
+      if (dom.hintTalismanLabel.textContent !== nextLabel) {
+        dom.hintTalismanLabel.textContent = nextLabel;
+      }
+    }
+  }
+
+  if (dom.hintTalisman) {
+    dom.hintTalisman.addEventListener('click', () => {
+      triggerHintProp();
+    });
+  }
+
   if (dom.btnTutorialDemo) {
     dom.btnTutorialDemo.addEventListener('click', () => {
       if (currentMode === 'journey') {
-        playDemoHintSolution();
+        triggerHintProp();
       }
     });
   }
 
   if (dom.btnSkipTutorial) {
     dom.btnSkipTutorial.addEventListener('click', () => {
+      hintTraceActive = false;
+      stuckCoachDismissed = true;
       tutorialDismissed = true;
       try {
         window.localStorage.setItem('sumi_ne_tutorial_v1', 'dismissed');
@@ -1556,132 +1670,204 @@ export function initSumiNeApp() {
     });
   }
 
-  function computeOnboardingState(ws, introVisible) {
-    const anyModal =
-      introVisible ||
-      isOverlayOpen(dom.chapterDrawer) ||
-      isOverlayOpen(dom.victoryModal) ||
-      isOverlayOpen(dom.helpModal) ||
-      isOverlayOpen(dom.recordModal) ||
-      isOverlayOpen(dom.songbookModal);
+  // Progressive 1-Chapter-1-Instrument Curriculum Metadata (Chapters 2 through 7)
+  const CHAPTER_INSTRUMENT_CURRICULUM = {
+    2: {
+      tool: 'koto',
+      label: '金繕 (2)',
+      badge: '新樂器 2/7 · 金繕',
+      text: '已解鎖並選好「金繕」！沿虛線拉出繃緊金弦，像彈床般將露珠高高彈越石柱',
+      sub: 'Koto unlocked — drag along the dashed guide to stretch a golden trampoline string',
+      step2Text: '金弦已繃緊！觀察露珠高彈越過石柱點亮雙燈 — 角度若偏可右鍵擦除微調，或點「錦囊提示」',
+    },
+    3: {
+      tool: 'wind',
+      label: '青嵐 (3)',
+      badge: '新樂器 3/7 · 青嵐',
+      text: '已解鎖並選好「青嵐」！沿虛線由左下往右上揮出風帶，逆重力托起露珠飛越山峰',
+      sub: 'Wind unlocked — sweep upward along the dashed guide from 起筆 to 收筆 over the stone peak',
+      step2Text: '風帶已成形！觀察露珠乘風越峰點亮雙燈 — 角度若偏可右鍵擦除微調，或點「錦囊提示」',
+    },
+    4: {
+      tool: 'bell',
+      label: '朱印 (4)',
+      badge: '新樂器 4/7 · 朱印',
+      text: '已解鎖並選好「朱印」！在虛線圓心點擊或拖曳大小落印，將雙泉露珠左右分流點亮雙燈',
+      sub: 'Bell unlocked — click or drag at the dashed circle center to split twin streams left and right',
+      step2Text: '朱印已落定！觀察雙泉露珠左右分流點亮雙燈 — 位置若偏可右鍵擦除重蓋，或點「錦囊提示」',
+    },
+    5: {
+      tool: 'taiko',
+      label: '雷鼓 (5)',
+      badge: '新樂器 5/7 · 雷鼓',
+      text: '已解鎖並選好「雷鼓」！在右側水鏡下方的虛線圓心落印，用 1.55 倍強勁鼓面將露珠轟上高空燈籠',
+      sub: 'Taiko unlocked — stamp an Odaiko war-drum at the dashed ring to launch warped pearls skyward',
+      step2Text: '雷鼓已落印！觀察水鏡穿出的露珠被轟上高空風鈴燈 — 位置若偏可右鍵擦除微調，或點「錦囊提示」',
+    },
+    6: {
+      tool: 'biwa',
+      label: '琵琶 (6)',
+      badge: '新樂器 6/7 · 琵琶',
+      text: '已解鎖並選好「琵琶」！沿虛線拉出溫潤絲弦，柔和緩衝露珠從石崖下方低空滑入渦潮',
+      sub: 'Biwa unlocked — stretch a warm, cushioned silk string so pearls glide beneath the cliff into the vortex',
+      step2Text: '絲弦已成調！觀察露珠溫潤低空滑入渦潮點亮雙燈 — 角度若偏可右鍵擦除微調，或點「錦囊提示」',
+    },
+    7: {
+      tool: 'chime',
+      label: '冰磬 (7)',
+      badge: '新樂器 7/7 · 冰磬',
+      text: '已解鎖並選好「冰磬」！沿虛線橫跨三道水柱畫出穿透音簾，賦予露珠 2 倍共鳴能量點亮三才燈',
+      sub: 'Chime unlocked — drape a pass-through crystal curtain across all 3 streams for 2x lantern charge',
+      step2Text: '冰磬音簾已垂掛！受祝福的青玉露珠擁有 2 倍點燈能量 — 若未覆蓋三泉可右鍵擦除補畫，或點「錦囊提示」',
+    },
+  };
 
-    if (tutorialDismissed || anyModal || demoDrawing || !ws || ws.levelWon) {
+  function computeOnboardingState(ws, introVisible) {
+    const anyModal = isAnyModalOpen(introVisible);
+
+    if (anyModal || demoDrawing || !ws || ws.levelWon) {
       return { key: 'hidden', guide: null, coach: null };
     }
 
     const strokes = Array.isArray(ws.strokes) ? ws.strokes : [];
+    const isStuck = levelStuckSec >= STUCK_TIME_SEC || levelMissCount >= STUCK_MISS_COUNT;
 
     if (currentMode === 'journey') {
       const level = LEVELS[currentLevelIndex];
       if (!level) return { key: 'hidden', guide: null, coach: null };
 
-      if (level.id === 1) {
-        if (strokes.length === 0) {
-          const demo0 = Array.isArray(level.demoSolution) ? level.demoSolution[0] : null;
-          const em = Array.isArray(level.emitters) ? level.emitters[0] : null;
-          const ln = Array.isArray(level.lanterns) ? level.lanterns[0] : null;
-          const st = Array.isArray(level.stones) ? level.stones[0] : null;
-          const callouts = [];
-          if (em) callouts.push({ x: em.x, y: em.y, dx: 112, dy: -22, title: '露泉 · 水珠落下' });
-          if (st) callouts.push({ x: st.x, y: st.y, dx: -110, dy: 28, title: '乾墨石 · 碰觸吸收' });
-          if (ln) callouts.push({ x: ln.x, y: ln.y, dx: 118, dy: -36, title: '風鈴燈 · 引露點亮' });
-
-          return {
-            key: 'j1_step1',
-            guide: { stroke: demo0, callouts },
-            coach: {
-              badge: '指引 1/2',
-              text: '按住畫布沿虛線拖曳，畫出「墨竹」將落下的露珠彈向風鈴燈',
-              sub: 'Drag along the dashed guide to brush a Bamboo path toward the lantern',
-              showDemo: true,
-            },
-          };
-        }
-
+      // Stage 1 Hint Prop Active: always display the glowing brushwork stencil on canvas (even if tutorial was dismissed)
+      if (hintTraceActive) {
         return {
-          key: 'j1_step2',
-          guide: null,
+          key: `hint_trace_${level.id}_${strokes.length}`,
+          guide: { strokes: level.demoSolution || [], callouts: [] },
           coach: {
-            badge: '指引 2/2',
-            text: '很好！觀察露珠彈入風鈴燈 — 畫錯可按右鍵擦除，或點「示範」觀看最佳角度',
-            sub: 'Watch pearls light the lantern — right-click to erase & refine, or tap Demo',
+            badge: '錦囊影跡',
+            text: '已浮現過關筆跡並選好樂器！沿虛線自行描繪（舊筆畫可右鍵擦除），或再點一次「靈筆代畫」自動過關',
+            sub: 'Trace the glowing brushwork stencil yourself (right-click to erase old strokes), or tap Auto-Brush',
             showDemo: true,
+            demoLabel: '靈筆代畫',
           },
         };
       }
 
-      // Guided onboarding for newly unlocked instruments in Chapters 2, 3, 4
-      if (level.id === 2 || level.id === 3 || level.id === 4) {
-        const demo0 = Array.isArray(level.demoSolution) ? level.demoSolution[0] : null;
-        const targetTool = level.id === 2 ? 'koto' : level.id === 3 ? 'wind' : 'bell';
-        const targetLabel = level.id === 2 ? '金繕 (2)' : level.id === 3 ? '青嵐 (3)' : '朱印 (4)';
-        const hasTargetStroke = strokes.some((s) => s.type === targetTool);
+      if (!tutorialDismissed) {
+        if (level.id === 1) {
+          if (strokes.length === 0) {
+            const demo0 = Array.isArray(level.demoSolution) ? level.demoSolution[0] : null;
+            const em = Array.isArray(level.emitters) ? level.emitters[0] : null;
+            const ln = Array.isArray(level.lanterns) ? level.lanterns[0] : null;
+            const st = Array.isArray(level.stones) ? level.stones[0] : null;
+            const callouts = [];
+            if (em) callouts.push({ x: em.x, y: em.y, dx: 112, dy: -22, title: '露泉 · 水珠落下' });
+            if (st) callouts.push({ x: st.x, y: st.y, dx: -110, dy: 28, title: '乾墨石 · 碰觸吸收' });
+            if (ln) callouts.push({ x: ln.x, y: ln.y, dx: 118, dy: -36, title: '風鈴燈 · 引露點亮' });
 
-        // Player manually switched to another tool and drew a blocker instead of the target instrument
-        if (strokes.length > 0 && !hasTargetStroke) {
+            return {
+              key: 'j1_step1',
+              guide: { stroke: demo0, callouts },
+              coach: {
+                badge: '新樂器 1/7 · 墨竹',
+                text: '按住畫布沿虛線拖曳，畫出「墨竹」將落下的露珠導流彈入風鈴燈',
+                sub: 'Bamboo unlocked — drag along the dashed guide to curve falling dewdrops into the lantern',
+                showDemo: true,
+                demoLabel: '錦囊提示',
+              },
+            };
+          }
+
+          if (!isStuck || stuckCoachDismissed) {
+            return {
+              key: 'j1_step2',
+              guide: null,
+              coach: {
+                badge: '指引 2/2',
+                text: '很好！觀察露珠彈入風鈴燈 — 畫錯可按右鍵擦除，或點「錦囊提示」顯現最佳筆跡',
+                sub: 'Watch pearls light the lantern — right-click to erase & refine, or tap Hint Prop',
+                showDemo: true,
+                demoLabel: '錦囊提示',
+              },
+            };
+          }
+        }
+
+        // Progressive 1-Chapter-1-Instrument guided curriculum for Chapters 2 through 7
+        const lesson = CHAPTER_INSTRUMENT_CURRICULUM[level.id];
+        if (lesson) {
+          const demo0 = Array.isArray(level.demoSolution) ? level.demoSolution[0] : null;
+          const hasTargetStroke = strokes.some((s) => s.type === lesson.tool);
+
+          // Player manually switched to an earlier tool and drew a blocker instead of the chapter's featured instrument
+          if (strokes.length > 0 && !hasTargetStroke) {
+            return {
+              key: `j${level.id}_wrong_tool`,
+              guide: { stroke: demo0, callouts: [] },
+              coach: {
+                badge: `請切換 · ${lesson.label}`,
+                text: `本章專教「${lesson.label}」！剛才的筆畫可能擋住露珠，請右鍵擦除後改用「${lesson.label}」沿虛線描繪，或點「錦囊提示」`,
+                sub: `Right-click to erase existing strokes, select ${lesson.label}, and trace the dashed guide`,
+                showDemo: true,
+                demoLabel: '錦囊提示',
+              },
+            };
+          }
+
+          if (strokes.length === 0) {
+            return {
+              key: `j${level.id}_step1`,
+              guide: { stroke: demo0, callouts: [] },
+              coach: {
+                badge: lesson.badge,
+                text: lesson.text,
+                sub: lesson.sub,
+                showDemo: true,
+                demoLabel: '錦囊提示',
+              },
+            };
+          }
+
+          if (!isStuck || stuckCoachDismissed) {
+            return {
+              key: `j${level.id}_step2`,
+              guide: null,
+              coach: {
+                badge: '試奏觀察 2/2',
+                text: lesson.step2Text,
+                sub: 'Watch pearls awaken every lantern — right-click to erase & adjust, or tap Hint Prop (H)',
+                showDemo: true,
+                demoLabel: '錦囊提示',
+              },
+            };
+          }
+        }
+
+        // Chapter 8 Grand Finale: all 7 instruments unlocked
+        if (level.id === 8 && strokes.length === 0 && (!isStuck || stuckCoachDismissed)) {
           return {
-            key: `j${level.id}_wrong_tool`,
-            guide: { stroke: demo0, callouts: [] },
+            key: 'j8_finale_intro',
+            guide: null,
             coach: {
-              badge: `請切換 · ${targetLabel}`,
-              text: `本章需用「${targetLabel}」！剛才畫的筆畫會擋住露珠，請右鍵擦除後改選「${targetLabel}」沿虛線重畫，或點「示範」`,
-              sub: `Right-click to erase existing strokes, select ${targetLabel}, and trace the dashed guide (or tap Demo)`,
+              badge: '終章合奏 · 七器全開',
+              text: '七種樂器已悉數習得！自由組合引露穿過水鏡與渦潮點亮三燈；卡關時可點擊右上「錦囊提示」',
+              sub: 'All 7 instruments unlocked — combine them freely, or use the Hint Talisman (H) anytime',
               showDemo: true,
+              demoLabel: '錦囊提示',
             },
           };
         }
+      }
 
-        if (strokes.length === 0) {
-          if (level.id === 2) {
-            return {
-              key: 'j2_step1',
-              guide: { stroke: demo0, callouts: [] },
-              coach: {
-                badge: '新樂器 · 金繕 1/2',
-                text: '已為你選好「金繕」！沿虛線拉出一條繃緊金弦，把露珠高高彈過石柱',
-                sub: 'Koto selected — drag along the dashed guide to stretch a golden trampoline string',
-                showDemo: true,
-              },
-            };
-          }
-          if (level.id === 3) {
-            return {
-              key: 'j3_step1',
-              guide: { stroke: demo0, callouts: [] },
-              coach: {
-                badge: '新樂器 · 青嵐 1/2',
-                text: '已為你選好「青嵐」！沿虛線由左下往右上揮出風帶，逆重力托起露珠越過山峰',
-                sub: 'Wind selected — sweep upward along the dashed guide from 起筆 to 收筆 over the stone peak',
-                showDemo: true,
-              },
-            };
-          }
-          if (level.id === 4) {
-            return {
-              key: 'j4_step1',
-              guide: { stroke: demo0, callouts: [] },
-              coach: {
-                badge: '新樂器 · 朱印 1/2',
-                text: '已為你選好「朱印」！在虛線圓心點擊或微調大小落印，將雙泉露珠左右分流點亮雙燈',
-                sub: 'Bell selected — click or drag at the dashed circle center to split twin streams left and right',
-                showDemo: true,
-              },
-            };
-          }
-        }
-
-        // Step 2/2 after drawing the target instrument (stays helpful until both lanterns are lit!)
+      // Gentle stuck helper card whenever the player has been stuck for 15s+ or 7+ stone misses
+      if (isStuck && !stuckCoachDismissed) {
         return {
-          key: `j${level.id}_step2`,
+          key: `j${level.id}_stuck_nudge`,
           guide: null,
           coach: {
-            badge: `指引 2/2`,
-            text:
-              level.id === 3
-                ? '風帶已成形！觀察露珠飛越山峰點亮兩盞燈 — 若角度偏了可右鍵擦除微調，或點「示範」直接看通關路徑'
-                : '觀察露珠共鳴點亮全部風鈴燈 — 若角度偏了可右鍵擦除微調，或點右側「示範」觀看通關路徑',
-            sub: 'Watch pearls light every lantern — right-click to erase & adjust angle, or tap Demo',
+            badge: '錦囊就緒',
+            text: '久思未破？點擊「錦囊提示」(H) 可在畫布浮現過關筆跡供你描繪，再點一次可靈筆代畫！',
+            sub: 'Stuck? Tap Hint Prop (H) once to reveal the brushwork stencil on canvas, or twice to auto-solve',
             showDemo: true,
+            demoLabel: '錦囊提示',
           },
         };
       }
@@ -1690,7 +1876,7 @@ export function initSumiNeApp() {
     }
 
     // Sandbox gentle one-line welcome before user draws
-    if (currentMode === 'sandbox' && !sandboxUserEdited) {
+    if (currentMode === 'sandbox' && !sandboxUserEdited && !tutorialDismissed) {
       return {
         key: 'sandbox_intro',
         guide: null,
@@ -1719,7 +1905,10 @@ export function initSumiNeApp() {
     if (dom.tutorialBadge) dom.tutorialBadge.textContent = onboarding.coach.badge;
     if (dom.tutorialText) dom.tutorialText.textContent = onboarding.coach.text;
     if (dom.tutorialSub) dom.tutorialSub.textContent = onboarding.coach.sub;
-    if (dom.btnTutorialDemo) setHidden(dom.btnTutorialDemo, !onboarding.coach.showDemo);
+    if (dom.btnTutorialDemo) {
+      dom.btnTutorialDemo.textContent = onboarding.coach.demoLabel || '錦囊提示';
+      setHidden(dom.btnTutorialDemo, !onboarding.coach.showDemo);
+    }
     setHidden(dom.tutorialCoach, false);
   }
 
@@ -2176,6 +2365,7 @@ export function initSumiNeApp() {
     lastFrameTime = now;
 
     const introVisible = isIntroOpen();
+    const anyModal = isAnyModalOpen(introVisible);
 
     if (audio.isRecording() && dom.recTimer) {
       dom.recTimer.textContent = formatMmSs(audio.getRecordingDuration());
@@ -2195,13 +2385,21 @@ export function initSumiNeApp() {
           audio.handlePhysicsEvent(ev);
           recordMusicalEvent(ev);
         }
+        if (!anyModal && currentMode === 'journey' && !wasWon && ev.type === 'hit_stone') {
+          levelMissCount += 1;
+        }
         if (ev.type === 'level_win') {
           sawWinEvent = true;
         }
       }
 
       const nowWon = Boolean(world.getState()?.levelWon);
+      if (currentMode === 'journey' && !anyModal && !nowWon) {
+        levelStuckSec += dt;
+      }
+
       if (!introVisible && currentMode === 'journey' && (sawWinEvent || (!wasWon && nowWon))) {
+        hintTraceActive = false;
         if (!sawWinEvent && audioUnlocked && !isMuted) {
           audio.playLevelComplete();
         }
@@ -2212,6 +2410,7 @@ export function initSumiNeApp() {
     const worldState = world.getState();
     const onboarding = computeOnboardingState(worldState, introVisible);
     syncTutorialCoachDom(onboarding);
+    syncHintTalismanDom(worldState, introVisible);
 
     const interactionState = {
       activeTool: pointerMode === 'erase' ? 'erase' : activeTool,
@@ -2238,6 +2437,7 @@ export function initSumiNeApp() {
     loadJourneyLevel,
     enterSandboxMode,
     playDemoHintSolution,
+    triggerHintProp,
     selectTool,
     applyTheme,
     getMode: () => currentMode,

@@ -1724,99 +1724,136 @@ export class SumiAudioEngine {
   }
 
   /**
-   * Traditional Japanese Biwa lute with warm lower-register plucked string and expressive "sawari" bridge buzz.
+   * Traditional Silk-Strung Mulberry-Wood Biwa (桑木絲弦琵琶):
+   * - Velvety baritone silk-damped Karplus-Strong waveguide (zero harsh sawtooth buzz)
+   * - Warm wooden pear-body chest resonance (220 Hz) + gentle 1180 Hz velvet top-end rolloff
+   * - Expressive fret-relaxation glide and soft round thumb/wood pluck warmth
    */
   playBiwa(pitchNorm, velocity = 0.85, pan = 0) {
     if (!this._canScheduleAudio()) return;
-    const ctx = this.ctx;
-    const now = ctx.currentTime;
-    const vel = clamp(Number.isFinite(velocity) ? velocity : 0.85, 0.08, 1);
+    const vel = clamp(Number.isFinite(velocity) ? velocity : 0.85, 0.06, 1);
     const pNorm = clamp(Number.isFinite(pitchNorm) ? pitchNorm : 0.5, 0, 1);
     const panVal = clamp(Number.isFinite(pan) ? pan : 0, -1, 1);
 
-    const { freq } = this.getPitchGlyph(pNorm);
-    // Warm lower lute register (one octave down, clamped to rich bass-baritone range)
-    const luteFreq = clamp(freq * 0.5, 92, 520);
+    const { freq, noteName } = this.getPitchGlyph(pNorm);
+    if (!this._acquireVoice(`biwa_${noteName}`, 16)) return;
 
-    const panner = this._createPanner(ctx, panVal);
-    panner.connect(this.instrumentBus);
+    // Warm baritone silk-lute register (one octave deeper, never piercing)
+    const luteFreq = clamp(freq * 0.5, 98, 415);
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
 
-    const revSend = ctx.createGain();
-    revSend.gain.setValueAtTime(0.30, now);
-    panner.connect(revSend);
-    revSend.connect(this.reverbSend);
+    const silkBuf = this._synthesizeSilkBiwaBuffer(ctx, luteFreq, vel);
+    const src = ctx.createBufferSource();
+    src.buffer = silkBuf;
 
-    // 1. Plucked sawtooth + triangle blend with subtle bachi pitch-bend grace
-    const mainOsc = ctx.createOscillator();
-    mainOsc.type = 'sawtooth';
-    mainOsc.frequency.setValueAtTime(luteFreq * 1.035, now);
-    mainOsc.frequency.exponentialRampToValueAtTime(luteFreq, now + 0.042);
+    // Gentle silk-string tension sigh (~18 cents relaxing over 58ms)
+    src.playbackRate.setValueAtTime(1.011, now);
+    src.playbackRate.exponentialRampToValueAtTime(1.0, now + 0.058);
 
-    // 2. Signature "sawari" buzzing overtone (slightly detuned 2nd + 3rd harmonic formant)
-    const sawariOsc = ctx.createOscillator();
-    sawariOsc.type = 'sawtooth';
-    sawariOsc.frequency.setValueAtTime(luteFreq * 2.008, now);
-    sawariOsc.frequency.exponentialRampToValueAtTime(luteFreq * 1.996, now + 0.35);
+    // Mulberry wood pear-shaped body chest warmth
+    const woodChest = ctx.createBiquadFilter();
+    woodChest.type = 'peaking';
+    woodChest.frequency.setValueAtTime(220, now);
+    woodChest.Q.setValueAtTime(1.25, now);
+    woodChest.gain.setValueAtTime(5.2, now);
 
-    const bodyFilter = ctx.createBiquadFilter();
-    bodyFilter.type = 'bandpass';
-    bodyFilter.frequency.setValueAtTime(clamp(luteFreq * 3.1, 340, 2200), now);
-    bodyFilter.frequency.exponentialRampToValueAtTime(clamp(luteFreq * 1.65, 220, 1100), now + 0.65);
-    bodyFilter.Q.setValueAtTime(1.8, now);
+    // Velvet silk high-frequency rolloff so Biwa is always mellow, round, and soothing
+    const silkVelvetLp = ctx.createBiquadFilter();
+    silkVelvetLp.type = 'lowpass';
+    silkVelvetLp.frequency.setValueAtTime(clamp(880 + vel * 480, 760, 1380), now);
+    silkVelvetLp.frequency.exponentialRampToValueAtTime(540, now + 1.1);
+    silkVelvetLp.Q.setValueAtTime(0.68, now);
 
-    const warmthFilter = ctx.createBiquadFilter();
-    warmthFilter.type = 'lowpass';
-    warmthFilter.frequency.setValueAtTime(clamp(1900 + vel * 1400, 900, 3600), now);
-    warmthFilter.frequency.exponentialRampToValueAtTime(520, now + 1.15);
+    // Warm fundamental sine body bloom
+    const bodyOsc = ctx.createOscillator();
+    bodyOsc.type = 'sine';
+    bodyOsc.frequency.setValueAtTime(luteFreq * 1.006, now);
+    bodyOsc.frequency.exponentialRampToValueAtTime(luteFreq, now + 0.045);
 
-    const mainGain = ctx.createGain();
-    mainGain.gain.setValueAtTime(0.0001, now);
-    mainGain.gain.linearRampToValueAtTime(0.24 * vel, now + 0.005);
-    mainGain.gain.exponentialRampToValueAtTime(0.09 * vel, now + 0.24);
-    mainGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.35);
+    const bodyEnv = ctx.createGain();
+    bodyEnv.gain.setValueAtTime(0.0001, now);
+    bodyEnv.gain.linearRampToValueAtTime(0.11 * vel, now + 0.012);
+    bodyEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.95);
 
-    const sawariGain = ctx.createGain();
-    sawariGain.gain.setValueAtTime(0.0001, now);
-    sawariGain.gain.linearRampToValueAtTime(0.09 * vel, now + 0.018);
-    sawariGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.58);
+    const out = ctx.createGain();
+    const gainLevel = 0.22 + 0.26 * Math.pow(vel, 0.85);
+    out.gain.setValueAtTime(gainLevel, now);
 
-    // 3. Ivory plectrum (bachi) wooden attack click
-    const clickSrc = ctx.createBufferSource();
-    clickSrc.buffer = this._pinkNoiseBuffer;
-    const clickFilter = ctx.createBiquadFilter();
-    clickFilter.type = 'bandpass';
-    clickFilter.frequency.setValueAtTime(1450, now);
-    clickFilter.Q.setValueAtTime(2.4, now);
-    const clickGain = ctx.createGain();
-    clickGain.gain.setValueAtTime(0.0001, now);
-    clickGain.gain.linearRampToValueAtTime(0.14 * vel, now + 0.002);
-    clickGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.025);
+    src.connect(woodChest);
+    woodChest.connect(silkVelvetLp);
+    silkVelvetLp.connect(out);
 
-    mainOsc.connect(warmthFilter);
-    warmthFilter.connect(mainGain);
-    mainGain.connect(panner);
+    bodyOsc.connect(bodyEnv);
+    bodyEnv.connect(out);
 
-    sawariOsc.connect(bodyFilter);
-    bodyFilter.connect(sawariGain);
-    sawariGain.connect(panner);
+    const panner = this._routeVoice(out, panVal, 0.88, 0.42, 0.16);
 
-    clickSrc.connect(clickFilter);
-    clickFilter.connect(clickGain);
-    clickGain.connect(panner);
+    src.start(now);
+    bodyOsc.start(now);
+    bodyOsc.stop(now + 1.0);
+    this._bindVoiceCleanup(src, [src, woodChest, silkVelvetLp, bodyOsc, bodyEnv, out, panner]);
+  }
 
-    mainOsc.start(now);
-    sawariOsc.start(now);
-    clickSrc.start(now, Math.random() * 0.5);
+  _synthesizeSilkBiwaBuffer(ctx, freq, velocity) {
+    const sr = ctx.sampleRate;
+    const safeFreq = clamp(freq, 80, 620);
+    const t60 = 1.65;
+    const dur = 1.75;
+    const totalSamples = Math.floor(sr * dur);
+    const buffer = ctx.createBuffer(1, totalSamples, sr);
+    const data = buffer.getChannelData(0);
 
-    mainOsc.stop(now + 1.4);
-    sawariOsc.stop(now + 0.62);
-    clickSrc.stop(now + 0.035);
+    // Heavy silk-thread loop damping melts sharp upper partials into a round wooden tone
+    const g = clamp(0.64 - velocity * 0.11, 0.48, 0.68);
+    const w = (2 * Math.PI * safeFreq) / sr;
+    const cosW = Math.cos(w);
+    const sinW = Math.sin(w);
 
-    mainOsc.onended = () => {
-      for (const n of [mainOsc, sawariOsc, bodyFilter, warmthFilter, mainGain, sawariGain, clickSrc, clickFilter, clickGain, panner, revSend]) {
-        try { n.disconnect(); } catch (_) {}
-      }
-    };
+    const phaseDelay = Math.atan2(g * sinW, 1 - g * cosW) / w;
+    const filterMag = (1 - g) / Math.hypot(1 - g * cosW, g * sinW);
+
+    const delayExact = Math.max(4, sr / safeFreq - phaseDelay);
+    const delayInt = Math.floor(delayExact);
+    const frac = delayExact - delayInt;
+
+    const interpMag = Math.hypot(1 - frac + frac * cosW, frac * sinW);
+    const targetLoopGain = Math.pow(0.001, 1 / (safeFreq * t60));
+    const feedback = Math.min(0.9992, targetLoopGain / Math.max(0.72, filterMag * interpMag));
+
+    // Smooth rounded half-sine + soft lowpassed noise excitation (zero harsh spike)
+    let smoothNoise = 0;
+    let mean = 0;
+    for (let i = 0; i <= delayInt; i++) {
+      const u = i / Math.max(1, delayInt);
+      const arch = Math.sin(Math.PI * u) * (1 - 0.25 * u);
+      smoothNoise = 0.76 * smoothNoise + 0.24 * (Math.random() * 2 - 1);
+      const sample = arch * 0.78 + smoothNoise * (0.18 + 0.14 * velocity);
+      data[i] = sample;
+      mean += sample;
+    }
+    mean /= delayInt + 1;
+    for (let i = 0; i <= delayInt; i++) {
+      data[i] -= mean;
+    }
+
+    let lpState = 0;
+    const oneMinusG = 1 - g;
+    const oneMinusFrac = 1 - frac;
+    for (let i = delayInt + 1; i < totalSamples; i++) {
+      const idxA = i - delayInt;
+      const delayed = oneMinusFrac * data[idxA] + frac * data[idxA - 1];
+      lpState = oneMinusG * delayed + g * lpState;
+      data[i] = feedback * lpState;
+    }
+
+    const fadeSamples = Math.min(Math.floor(sr * 0.045), Math.floor(totalSamples * 0.2));
+    const fadeStart = totalSamples - fadeSamples;
+    for (let i = 0; i < fadeSamples; i++) {
+      const gain = 0.5 * (1 + Math.cos((Math.PI * i) / fadeSamples));
+      data[fadeStart + i] *= gain;
+    }
+    return buffer;
   }
 
   /**
@@ -1826,13 +1863,13 @@ export class SumiAudioEngine {
     if (!this._canScheduleAudio()) return;
     const ctx = this.ctx;
     const now = ctx.currentTime;
-    const vel = clamp(Number.isFinite(velocity) ? velocity : 0.8, 0.08, 1);
+    const vel = clamp(Number.isFinite(velocity) ? velocity : 0.8, 0.06, 1);
     const pNorm = clamp(Number.isFinite(pitchNorm) ? pitchNorm : 0.6, 0, 1);
     const panVal = clamp(Number.isFinite(pan) ? pan : 0, -1, 1);
 
     const { freq } = this.getPitchGlyph(pNorm);
-    // Shimmering crystalline upper octave (520 Hz .. 2800 Hz)
-    const chimeFreq = clamp(freq * 2, 520, 2600);
+    // Shimmering crystalline upper octave (500 Hz .. 2200 Hz, gentle ear-pleasing ceiling)
+    const chimeFreq = clamp(freq * 2, 500, 2200);
 
     const panner = this._createPanner(ctx, panVal);
     panner.connect(this.instrumentBus);
@@ -1843,9 +1880,9 @@ export class SumiAudioEngine {
     revSend.connect(this.reverbSend);
 
     const partials = [
-      { ratio: 1.0, amp: 0.16, dur: 1.65 },
-      { ratio: 2.756, amp: 0.065, dur: 0.88 },
-      { ratio: 5.404, amp: 0.025, dur: 0.42 },
+      { ratio: 1.0, amp: 0.14, dur: 1.65 },
+      { ratio: 2.756, amp: 0.052, dur: 0.88 },
+      { ratio: 5.404, amp: 0.018, dur: 0.42 },
     ];
 
     const nodes = [panner, revSend];
@@ -1853,14 +1890,14 @@ export class SumiAudioEngine {
 
     for (let i = 0; i < partials.length; i++) {
       const p = partials[i];
-      const f = clamp(chimeFreq * p.ratio, 260, 11500);
+      const f = clamp(chimeFreq * p.ratio, 260, 9500);
       const osc = ctx.createOscillator();
       osc.type = 'sine';
       osc.frequency.setValueAtTime(f, now);
 
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, now);
-      g.gain.linearRampToValueAtTime(p.amp * vel, now + 0.004);
+      g.gain.linearRampToValueAtTime(p.amp * vel, now + 0.005);
       g.gain.exponentialRampToValueAtTime(0.0001, now + p.dur);
 
       osc.connect(g);
@@ -1881,42 +1918,104 @@ export class SumiAudioEngine {
   }
 
   /**
+   * Resets idle ear-fatigue attenuation & phrase counters whenever the player draws, edits, or changes levels.
+   */
+  notifyUserInteraction() {
+    this._idleHitCount = 0;
+    this._idleNoiseCount = 0;
+    this._strokePhraseMap = new Map();
+  }
+
+  /**
+   * Transforms monotonous single-note loops into a gentle, evolving pentatonic phrase
+   * and smoothly softens dynamics when the player spends a long time pondering a puzzle.
+   */
+  _shapePhysicsMusicalHit(ev, rawPitchNorm, rawVelocity) {
+    if (typeof this._idleHitCount !== 'number') this._idleHitCount = 0;
+    if (!this._strokePhraseMap) this._strokePhraseMap = new Map();
+
+    this._idleHitCount += 1;
+
+    const key = ev.strokeId || ev.type || 'default';
+    const prevCount = this._strokePhraseMap.get(key) || 0;
+    this._strokePhraseMap.set(key, prevCount + 1);
+
+    // Melodic variation: first 2 hits play the stroke's exact root pitch;
+    // subsequent hits walk a consonant pentatonic motif so a single stroke sings a calm melody!
+    const PHRASE_MOTIF = [0, 0, 2, 4, 1, -1, 2, 0, -2, 3, 1, -1];
+    const degreeOffset = PHRASE_MOTIF[prevCount % PHRASE_MOTIF.length];
+
+    const ladder = SCALE_LADDERS[this.scale] || SCALE_LADDERS.yo;
+    const maxIdx = Math.max(1, ladder.length - 1);
+    const baseIdx = Math.min(maxIdx, Math.max(0, Math.round(rawPitchNorm * maxIdx)));
+    // Keep evolved notes away from extreme shrill top degrees during long idle loops
+    const upperBound = this._idleHitCount > 8 ? Math.max(4, maxIdx - 3) : maxIdx;
+    const variedIdx = clamp(baseIdx + degreeOffset, 0, upperBound);
+    const shapedPitchNorm = variedIdx / maxIdx;
+
+    // Zen dynamic softening: full clarity on hits 1..5, then smoothly eases down to a warm 34% background murmur
+    const idleExcess = Math.max(0, this._idleHitCount - 5);
+    const zenAtten = 0.34 + 0.66 * Math.exp(-idleExcess / 13);
+    // Tame piercing high-register amplitude slightly
+    const registerTame = shapedPitchNorm > 0.72 ? 0.82 : 1.0;
+    const shapedVelocity = clamp(rawVelocity * zenAtten * registerTame, 0.06, 1.0);
+
+    return { pitchNorm: shapedPitchNorm, velocity: shapedVelocity };
+  }
+
+  /**
    * Routes physics engine collision/environment events to physical-modeling voices.
    */
   handlePhysicsEvent(ev) {
     if (!ev || typeof ev !== 'object') return;
 
-    const velocity = Number.isFinite(ev.velocity) ? clamp(ev.velocity, 0.05, 1) : 0.8;
-    const pitchNorm = Number.isFinite(ev.pitchNorm) ? clamp(ev.pitchNorm, 0, 1) : 0.5;
+    const rawVelocity = Number.isFinite(ev.velocity) ? clamp(ev.velocity, 0.05, 1) : 0.8;
+    const rawPitchNorm = Number.isFinite(ev.pitchNorm) ? clamp(ev.pitchNorm, 0, 1) : 0.5;
     const pan = Number.isFinite(ev.pan) ? clamp(ev.pan, -1, 1) : 0;
     const harmonicIndex = Number.isFinite(ev.harmonicIndex) ? ev.harmonicIndex : 0;
     const progress = Number.isFinite(ev.progress) ? clamp(ev.progress, 0, 1) : 1;
 
     switch (ev.type) {
-      case 'hit_bamboo':
-        this.playBamboo(pitchNorm, velocity, pan);
+      case 'hit_bamboo': {
+        const s = this._shapePhysicsMusicalHit(ev, rawPitchNorm, rawVelocity);
+        this.playBamboo(s.pitchNorm, s.velocity, pan);
         break;
-      case 'hit_koto':
-        this.playKoto(pitchNorm, velocity, pan);
+      }
+      case 'hit_koto': {
+        const s = this._shapePhysicsMusicalHit(ev, rawPitchNorm, rawVelocity);
+        this.playKoto(s.pitchNorm, s.velocity, pan);
         break;
-      case 'enter_wind':
-        this.playWindSwell(pitchNorm, velocity, pan);
+      }
+      case 'enter_wind': {
+        const s = this._shapePhysicsMusicalHit(ev, rawPitchNorm, rawVelocity);
+        this.playWindSwell(s.pitchNorm, s.velocity, pan);
         break;
-      case 'sustain_wind':
-        this.playWindSwell(pitchNorm, velocity * 0.78, pan);
+      }
+      case 'sustain_wind': {
+        const s = this._shapePhysicsMusicalHit(ev, rawPitchNorm, rawVelocity * 0.75);
+        this.playWindSwell(s.pitchNorm, s.velocity, pan);
         break;
-      case 'hit_bell':
-        this.playBell(pitchNorm, velocity, pan);
+      }
+      case 'hit_bell': {
+        const s = this._shapePhysicsMusicalHit(ev, rawPitchNorm, rawVelocity);
+        this.playBell(s.pitchNorm, s.velocity, pan);
         break;
-      case 'hit_taiko':
-        this.playTaiko(pitchNorm, velocity, pan);
+      }
+      case 'hit_taiko': {
+        const s = this._shapePhysicsMusicalHit(ev, rawPitchNorm, rawVelocity);
+        this.playTaiko(s.pitchNorm, s.velocity, pan);
         break;
-      case 'hit_biwa':
-        this.playBiwa(pitchNorm, velocity, pan);
+      }
+      case 'hit_biwa': {
+        const s = this._shapePhysicsMusicalHit(ev, rawPitchNorm, rawVelocity);
+        this.playBiwa(s.pitchNorm, s.velocity, pan);
         break;
-      case 'hit_chime':
-        this.playChime(pitchNorm, velocity, pan);
+      }
+      case 'hit_chime': {
+        const s = this._shapePhysicsMusicalHit(ev, rawPitchNorm, rawVelocity);
+        this.playChime(s.pitchNorm, s.velocity, pan);
         break;
+      }
       case 'hit_lantern':
         this.playLanternHit(harmonicIndex, progress, pan);
         break;
@@ -1924,15 +2023,23 @@ export class SumiAudioEngine {
         this._playLanternLitBloom(harmonicIndex, pan);
         break;
       case 'hit_stone':
-        this.playStoneAbsorb(pan);
+        this._idleNoiseCount = (this._idleNoiseCount || 0) + 1;
+        // Skip repetitive dry-stone thuds during long thinking phases so misses never annoy
+        if (this._idleNoiseCount <= 4 || this._idleNoiseCount % 3 === 0) {
+          this.playStoneAbsorb(pan);
+        }
         break;
       case 'portal_warp':
-        this.playPortalWarp(pitchNorm, pan);
+        this.playPortalWarp(rawPitchNorm, pan);
         break;
       case 'spawn':
-        this.playSpawn(pan);
+        this._idleNoiseCount = (this._idleNoiseCount || 0) + 1;
+        if (this._idleNoiseCount <= 6 || this._idleNoiseCount % 3 === 0) {
+          this.playSpawn(pan);
+        }
         break;
       case 'level_win':
+        this.notifyUserInteraction();
         this.playLevelComplete();
         break;
       default:
@@ -1948,6 +2055,7 @@ export class SumiAudioEngine {
    * Begins continuous tactile horsehair-on-washi friction texture + tool-specific harmonic resonance.
    */
   startBrush(tool = 'bamboo') {
+    this.notifyUserInteraction();
     if (this._brush) {
       this.endBrush();
     }
@@ -1966,7 +2074,7 @@ export class SumiAudioEngine {
       tool === 'chime' ? 2400 :
       tool === 'koto' ? 1650 :
       tool === 'wind' ? 1050 :
-      tool === 'biwa' ? 780 :
+      tool === 'biwa' ? 620 :
       tool === 'taiko' ? 380 :
       920;
     frictionFilter.frequency.setValueAtTime(baseCutoff, now);
@@ -1976,11 +2084,14 @@ export class SumiAudioEngine {
     const bristleFilter = ctx.createBiquadFilter();
     bristleFilter.type = 'highshelf';
     bristleFilter.frequency.setValueAtTime(2200, now);
-    bristleFilter.gain.setValueAtTime(tool === 'wind' || tool === 'chime' ? 5.5 : 4.0, now);
+    bristleFilter.gain.setValueAtTime(tool === 'wind' || tool === 'chime' ? 5.5 : tool === 'biwa' ? 1.5 : 4.0, now);
 
     const paperBody = ctx.createBiquadFilter();
     paperBody.type = 'lowpass';
-    paperBody.frequency.setValueAtTime(tool === 'taiko' ? 1800 : tool === 'wind' || tool === 'chime' ? 4600 : 3600, now);
+    paperBody.frequency.setValueAtTime(
+      tool === 'taiko' ? 1800 : tool === 'biwa' ? 2100 : tool === 'wind' || tool === 'chime' ? 4600 : 3600,
+      now
+    );
 
     const frictionGain = ctx.createGain();
     frictionGain.gain.setValueAtTime(0.0001, now);
@@ -1995,21 +2106,21 @@ export class SumiAudioEngine {
     panner.connect(this.instrumentBus);
 
     const revSend = ctx.createGain();
-    revSend.gain.setValueAtTime(tool === 'koto' || tool === 'wind' || tool === 'chime' ? 0.34 : 0.16, now);
+    revSend.gain.setValueAtTime(tool === 'koto' || tool === 'wind' || tool === 'chime' ? 0.34 : 0.18, now);
     panner.connect(revSend);
     revSend.connect(this.reverbSend);
 
     noiseSrc.start(now, Math.random() * 1.5);
 
-    // Tool-specific tonal filament / breath / bronze / drum resonance while drawing
+    // Tool-specific tonal filament / breath / bronze / drum resonance while drawing (soft triangle/sine, zero sawtooth)
     const tensionOsc = ctx.createOscillator();
-    tensionOsc.type = tool === 'koto' ? 'triangle' : tool === 'biwa' ? 'sawtooth' : 'sine';
+    tensionOsc.type = tool === 'koto' || tool === 'biwa' ? 'triangle' : 'sine';
     tensionOsc.frequency.setValueAtTime(tool === 'taiko' ? 88 : 293.66, now);
 
     const tensionFilter = ctx.createBiquadFilter();
     tensionFilter.type = 'lowpass';
     tensionFilter.frequency.setValueAtTime(
-      tool === 'chime' ? 3200 : tool === 'koto' ? 1800 : tool === 'biwa' ? 920 : tool === 'taiko' ? 320 : 1100,
+      tool === 'chime' ? 3200 : tool === 'koto' ? 1800 : tool === 'biwa' ? 680 : tool === 'taiko' ? 320 : 1100,
       now
     );
 
@@ -2056,7 +2167,7 @@ export class SumiAudioEngine {
     const isBiwa = tool === 'biwa';
     const isChime = tool === 'chime';
 
-    osc.type = isKoto ? 'triangle' : isBiwa ? 'sawtooth' : 'sine';
+    osc.type = isKoto ? 'triangle' : 'sine';
     const targetFreq = isChime
       ? clamp(freq * 2.5, 480, 4200)
       : isTaiko

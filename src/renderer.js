@@ -2889,6 +2889,16 @@ export class SumiRenderer {
       ctx.beginPath();
       ctx.arc(p.x - r * 0.32, p.y - r * 0.32, r * 0.26, 0, _SR.TAU);
       ctx.fill();
+
+      // Celadon crystal 2x resonance aura when blessed by a Chime curtain
+      if (p.chimeBoost) {
+        ctx.strokeStyle = this.theme === 'urushi' ? '#9EE6FF' : '#3B82A0';
+        ctx.lineWidth = 1.8;
+        ctx.globalAlpha = 0.78;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r + 4.5, 0, _SR.TAU);
+        ctx.stroke();
+      }
       ctx.globalAlpha = 1;
     }
   }
@@ -3030,34 +3040,53 @@ export class SumiRenderer {
 
   _drawTutorialGuide(ctx, pal, guide, clock) {
     if (!guide) return;
-    const stroke = guide.stroke;
-    const rawColor =
-      stroke && stroke.type === 'koto'
-        ? pal.goldPrimary
-        : stroke && stroke.type === 'wind'
-          ? pal.windLeaf
-          : stroke && (stroke.type === 'bell' || stroke.type === 'taiko')
-            ? pal.cinnabar
-            : pal.goldPrimary;
-    const strokeColor = rawColor || pal.goldPrimary || '#C6923A';
+    const strokeList = Array.isArray(guide.strokes)
+      ? guide.strokes
+      : guide.stroke
+        ? [guide.stroke]
+        : [];
+
+    const TOOL_NAMES = {
+      bamboo: '墨竹',
+      koto: '金繕',
+      wind: '青嵐',
+      bell: '朱印',
+      taiko: '雷鼓',
+      biwa: '琵琶',
+      chime: '冰磬',
+    };
+
+    const colorForType = (type) => {
+      if (type === 'wind') return pal.windLeaf || '#367A6B';
+      if (type === 'bell') return pal.cinnabar || '#C84B31';
+      if (type === 'taiko') return '#C96D2E';
+      if (type === 'biwa') return this.theme === 'urushi' ? '#DF9254' : '#9C4D22';
+      if (type === 'chime') return this.theme === 'urushi' ? '#8BD2EC' : '#4A89A8';
+      return pal.goldPrimary || '#C6923A';
+    };
 
     ctx.save();
 
-    // 1. Animated dashed tracing guide path (or bell seal target ring)
-    if (stroke && Array.isArray(stroke.points) && stroke.points.length > 0) {
+    // 1. Animated dashed tracing guide path(s) (or bell/taiko target ring)
+    for (let sIdx = 0; sIdx < strokeList.length; sIdx++) {
+      const stroke = strokeList[sIdx];
+      if (!stroke || !Array.isArray(stroke.points) || stroke.points.length === 0) continue;
+      const strokeColor = colorForType(stroke.type);
+      const toolLabel = TOOL_NAMES[stroke.type] || '墨竹';
       const pts = stroke.points;
-      if (stroke.type === 'bell') {
+
+      if (stroke.type === 'bell' || stroke.type === 'taiko') {
         const p0 = pts[0];
-        const r = Number.isFinite(stroke.radius) ? stroke.radius : 36;
-        const pulse = 0.5 + 0.5 * Math.sin(clock * 3.2);
+        const r = Number.isFinite(stroke.radius) ? stroke.radius : stroke.type === 'taiko' ? 44 : 36;
+        const pulse = 0.5 + 0.5 * Math.sin(clock * 3.2 + sIdx);
 
         ctx.save();
         ctx.translate(p0.x, p0.y);
-        ctx.globalAlpha = 0.35 + pulse * 0.25;
+        ctx.globalAlpha = 0.4 + pulse * 0.25;
         ctx.setLineDash([7, 6]);
         ctx.lineDashOffset = -clock * 22;
         ctx.strokeStyle = strokeColor;
-        ctx.lineWidth = 2.2;
+        ctx.lineWidth = 2.4;
         ctx.beginPath();
         ctx.arc(0, 0, r + pulse * 6, 0, _SR.TAU);
         ctx.stroke();
@@ -3069,15 +3098,14 @@ export class SumiRenderer {
         ctx.arc(0, 0, r * 0.85, 0, _SR.TAU);
         ctx.fill();
 
-        ctx.globalAlpha = 0.85;
+        ctx.globalAlpha = 0.9;
         ctx.font = '600 13px "Hiragino Mincho ProN", "Noto Serif CJK JP", "Songti SC", serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = pal.inkCore;
-        ctx.fillText('點此落印', 0, r + 20);
+        ctx.fillText(`${toolLabel} · 點此落印`, 0, r + 20);
         ctx.restore();
       } else if (pts.length >= 2) {
-        // Compute cumulative arc lengths for smooth gliding brush-tip orb
         const segLens = [0];
         let totalLen = 0;
         for (let i = 1; i < pts.length; i++) {
@@ -3100,7 +3128,6 @@ export class SumiRenderer {
           return pts[pts.length - 1];
         };
 
-        // Soft glowing underlay along the guide curve
         ctx.save();
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
@@ -3112,8 +3139,7 @@ export class SumiRenderer {
         for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
         ctx.stroke();
 
-        // Animated dashed calligraphy tracing line
-        ctx.globalAlpha = 0.72;
+        ctx.globalAlpha = 0.76;
         ctx.setLineDash([10, 8]);
         ctx.lineDashOffset = -clock * 32;
         ctx.strokeStyle = strokeColor;
@@ -3124,14 +3150,13 @@ export class SumiRenderer {
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // Start & End anchor rings
         const pStart = pts[0];
         const pEnd = pts[pts.length - 1];
         for (const [pt, label] of [
-          [pStart, '起筆'],
+          [pStart, `${toolLabel} · 起筆`],
           [pEnd, '收筆'],
         ]) {
-          ctx.globalAlpha = 0.82;
+          ctx.globalAlpha = 0.85;
           ctx.fillStyle = pal.bgMid;
           ctx.strokeStyle = strokeColor;
           ctx.lineWidth = 2;
@@ -3144,19 +3169,18 @@ export class SumiRenderer {
           ctx.textAlign = 'center';
           ctx.textBaseline = 'bottom';
           ctx.fillStyle = pal.inkCore;
-          ctx.globalAlpha = 0.78;
+          ctx.globalAlpha = 0.85;
           ctx.fillText(label, pt.x, pt.y - 11);
         }
 
-        // Gliding luminous brush-tip indicator looping smoothly along the guide
-        const cycle = (clock * 0.48) % 1.25;
+        const cycle = ((clock + sIdx * 0.35) * 0.48) % 1.25;
         const progress = _SR.clamp(cycle / 0.92, 0, 1);
         const orbAlpha = cycle <= 0.92 ? Math.sin(progress * Math.PI) : 0;
         if (orbAlpha > 0.02) {
           const head = sampleAt(progress);
           const orbR = 11 + (1 - orbAlpha) * 5;
           const grad = ctx.createRadialGradient(head.x, head.y, 2, head.x, head.y, orbR * 2.2);
-          grad.addColorStop(0, pal.cinnabar);
+          grad.addColorStop(0, pal.cinnabar || '#C84B31');
           grad.addColorStop(0.45, strokeColor);
           grad.addColorStop(1, 'rgba(0,0,0,0)');
 
@@ -3168,7 +3192,7 @@ export class SumiRenderer {
 
           ctx.globalAlpha = orbAlpha * 0.95;
           ctx.fillStyle = '#FAF6EE';
-          ctx.strokeStyle = pal.cinnabar;
+          ctx.strokeStyle = pal.cinnabar || '#C84B31';
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.arc(head.x, head.y, 5.5, 0, _SR.TAU);
